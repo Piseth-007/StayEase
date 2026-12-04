@@ -1,8 +1,9 @@
-package com.rupp.stayease.ui.theme
+package com.example.stayease.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
 // StayEase Deep Teal palette inspired by the RUPP proposal slides
+val StayGreen = Color(0xFF116B5C)
 val TealPrimaryLight = Color(0xFF0F685A)
 val OnTealPrimaryLight = Color(0xFFFFFFFF)
 val TealContainerLight = Color(0xFFCFF2EA)

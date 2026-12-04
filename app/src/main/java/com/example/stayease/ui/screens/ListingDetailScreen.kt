@@ -1,6 +1,7 @@
 
 package com.example.stayease.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -9,7 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FreeBreakfast
 import androidx.compose.material.icons.filled.Pool
@@ -24,24 +25,55 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-import com.rupp.stayease.model.Listing
+import com.example.stayease.data.MockStayEaseRepository
+import com.example.stayease.model.Listing
+import com.example.stayease.ui.theme.StayEaseTheme
+import com.example.stayease.ui.theme.StayGreen
 
-private val StayGreen = Color(0xFF116B5C)
 private val StayMint = Color(0xFFDDF4EE)
 private val StayBackground = Color(0xFFF5F9F7)
 
 @Composable
 fun ListingDetailScreen(
     listing: Listing,
-    onBackClick: () -> Unit,
-    onBookNowClick: () -> Unit
+    modifier: Modifier = Modifier,
+    onBackClick: () -> Unit = {},
+    onBookNowClick: () -> Unit = {},
 ) {
     Scaffold(
+        modifier = modifier,
         containerColor = StayBackground,
+        topBar = {
+            Surface(color = StayGreen) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onBackClick) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Color.White,
+                        )
+                    }
+
+                    Text(
+                        text = listing.city,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                }
+            }
+        },
         bottomBar = {
             Surface(
                 shadowElevation = 12.dp,
@@ -102,29 +134,6 @@ fun ListingDetailScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
         ) {
-
-            // Top navigation
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.White)
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBackClick) {
-                    Icon(
-                        Icons.Default.ArrowBack,
-                        contentDescription = "Back"
-                    )
-                }
-
-                Text(
-                    text = listing.city,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
             // Property image
             Box(
                 modifier = Modifier
@@ -141,8 +150,8 @@ fun ListingDetailScreen(
                 contentAlignment = Alignment.Center
             ) {
                 if (listing.photoUrls.isNotEmpty()) {
-                    AsyncImage(
-                        model = listing.photoUrls.first(),
+                    Image(
+                        painter = painterResource(listing.photoUrls.first()),
                         contentDescription = listing.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -270,45 +279,6 @@ fun ListingDetailScreen(
 
                 Spacer(Modifier.height(25.dp))
 
-                // Cancellation policy
-                Surface(
-                    color = StayMint,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(17.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.VerifiedUser,
-                            contentDescription = "Trust policy",
-                            tint = StayGreen,
-                            modifier = Modifier.size(35.dp)
-                        )
-
-                        Spacer(Modifier.width(14.dp))
-
-                        Column {
-                            Text(
-                                "Cancellation & Trust Policy",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
-                            )
-
-                            Spacer(Modifier.height(5.dp))
-
-                            Text(
-                                listing.cancellationPolicy,
-                                fontSize = 13.sp,
-                                lineHeight = 19.sp,
-                                color = Color.DarkGray
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(24.dp))
             }
         }
     }
@@ -359,5 +329,15 @@ private fun AmenityChip(name: String) {
                 fontWeight = FontWeight.Medium
             )
         }
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+private fun ListingDetailScreenPreview() {
+    StayEaseTheme {
+        ListingDetailScreen(
+            listing = MockStayEaseRepository.sampleListings().first(),
+        )
     }
 }

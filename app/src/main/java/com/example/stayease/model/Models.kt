@@ -1,4 +1,4 @@
-package com.rupp.stayease.model
+package com.example.stayease.model
 
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -44,7 +44,7 @@ data class Listing(
     val description: String,
     val amenities: List<String>,
     val cancellationPolicy: String,
-    val photoUrls: List<String>,
+    val photoUrls: List<Int>,
     val isAvailable: Boolean = true,
     val hostName: String,
     val reviews: List<Review> = emptyList(),
@@ -61,7 +61,7 @@ data class Booking(
     val listingId: String,
     val listingTitle: String,
     val listingCity: String,
-    val listingPhotoUrl: String,
+    val listingPhotoUrl: Int,
     val listingType: StayType,
     val userId: String,
     val guestName: String,
@@ -86,10 +86,7 @@ data class SearchFilters(
     val minRating: Double = 0.0,
 )
 
-/**
- * Half-open interval overlap check [startA, endA) vs [startB, endB).
- * A guest checking out on May 10 does not conflict with a guest checking in on May 10.
- */
+
 fun datesOverlap(
     startA: LocalDate,
     endA: LocalDate,

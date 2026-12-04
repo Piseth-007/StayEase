@@ -1,15 +1,16 @@
-package com.rupp.stayease.data
+package com.example.stayease.data
 
-import com.rupp.stayease.model.Booking
-import com.rupp.stayease.model.BookingStatus
-import com.rupp.stayease.model.Listing
-import com.rupp.stayease.model.Review
-import com.rupp.stayease.model.SearchFilters
-import com.rupp.stayease.model.StayType
-import com.rupp.stayease.model.User
-import com.rupp.stayease.model.UserRole
-import com.rupp.stayease.model.calculateNights
-import com.rupp.stayease.model.datesOverlap
+import com.example.stayease.R
+import com.example.stayease.model.Booking
+import com.example.stayease.model.BookingStatus
+import com.example.stayease.model.Listing
+import com.example.stayease.model.Review
+import com.example.stayease.model.SearchFilters
+import com.example.stayease.model.StayType
+import com.example.stayease.model.User
+import com.example.stayease.model.UserRole
+import com.example.stayease.model.calculateNights
+import com.example.stayease.model.datesOverlap
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.UUID
@@ -18,11 +19,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-/**
- * Local in-memory implementation pre-seeded with realistic Cambodia stays,
- * verified reviews, and sample bookings. Swap with FirebaseStayEaseRepository
- * once google-services.json is configured.
- */
 class MockStayEaseRepository : StayEaseRepository {
 
     private val demoTraveller = User(
@@ -192,7 +188,7 @@ class MockStayEaseRepository : StayEaseRepository {
             listingId = listing.id,
             listingTitle = listing.title,
             listingCity = listing.city,
-            listingPhotoUrl = listing.photoUrls.firstOrNull().orEmpty(),
+            listingPhotoUrl = listing.photoUrls.firstOrNull() ?: 0,
             listingType = listing.type,
             userId = user.id,
             guestName = user.name,
@@ -257,6 +253,9 @@ class MockStayEaseRepository : StayEaseRepository {
     companion object {
         val shared = MockStayEaseRepository()
 
+        fun sampleListings(): List<Listing> = seedListings()
+        fun sampleBookings(): List<Booking> = seedBookings()
+
         private fun seedListings(): List<Listing> = listOf(
             Listing(
                 id = "stay-pp-1",
@@ -273,8 +272,8 @@ class MockStayEaseRepository : StayEaseRepository {
                 amenities = listOf("Free Wi-Fi", "Rooftop Pool", "Breakfast Included", "Air Conditioning", "Airport Pickup"),
                 cancellationPolicy = "Free cancellation up to 24 hours before check-in. Full refund guaranteed.",
                 photoUrls = listOf(
-                    "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80",
-                    "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1000&q=80",
+                    R.drawable.stay_rooftop_pool,
+                    R.drawable.stay_lobby_reception,
                 ),
                 isAvailable = true,
                 hostName = "Dara Hospitality Group",
@@ -298,8 +297,8 @@ class MockStayEaseRepository : StayEaseRepository {
                 amenities = listOf("Free Wi-Fi", "Free Bicycles", "Garden Patio", "Air Conditioning", "Home Breakfast"),
                 cancellationPolicy = "Free cancellation up to 48 hours before check-in.",
                 photoUrls = listOf(
-                    "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1000&q=80",
-                    "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1000&q=80",
+                    R.drawable.stay_room_wood_headboard,
+                    R.drawable.stay_room_art,
                 ),
                 isAvailable = true,
                 hostName = "Sreyneang & Family",
@@ -323,8 +322,8 @@ class MockStayEaseRepository : StayEaseRepository {
                 amenities = listOf("River View", "Free Kayaks", "Free Wi-Fi", "Scooter Rental", "Sunset Deck"),
                 cancellationPolicy = "Free cancellation up to 24 hours before check-in.",
                 photoUrls = listOf(
-                    "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1000&q=80",
-                    "https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=1000&q=80",
+                    R.drawable.stay_room_balcony,
+                    R.drawable.stay_restaurant,
                 ),
                 isAvailable = true,
                 hostName = "Borey River Stays",
@@ -347,7 +346,8 @@ class MockStayEaseRepository : StayEaseRepository {
                 amenities = listOf("Fast Fiber Wi-Fi", "Work Desk", "Courtyard Cafe", "Air Conditioning", "24h Check-in"),
                 cancellationPolicy = "Flexible: cancel anytime up to 12 hours before arrival.",
                 photoUrls = listOf(
-                    "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1000&q=80",
+                    R.drawable.stay_room_city_view,
+                    R.drawable.stay_national_museum,
                 ),
                 isAvailable = true,
                 hostName = "Kosal Residence",
@@ -370,7 +370,8 @@ class MockStayEaseRepository : StayEaseRepository {
                 amenities = listOf("Saltwater Pool", "Spa & Massage", "Buffet Breakfast", "Free Wi-Fi", "Concierge"),
                 cancellationPolicy = "Free cancellation up to 48 hours before check-in.",
                 photoUrls = listOf(
-                    "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1000&q=80",
+                    R.drawable.stay_suite_romantic,
+                    R.drawable.stay_pool_loungers,
                 ),
                 isAvailable = true,
                 hostName = "Angkor Heritage Collection",
@@ -393,7 +394,8 @@ class MockStayEaseRepository : StayEaseRepository {
                 amenities = listOf("Sea Breeze Terrace", "Family Rooms", "Free Parking", "Wi-Fi", "BBQ Garden"),
                 cancellationPolicy = "Free cancellation up to 24 hours before check-in.",
                 photoUrls = listOf(
-                    "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?auto=format&fit=crop&w=1000&q=80",
+                    R.drawable.stay_pool_loungers,
+                    R.drawable.stay_room_balcony,
                 ),
                 isAvailable = true,
                 hostName = "Channary Homestay",
@@ -412,7 +414,7 @@ class MockStayEaseRepository : StayEaseRepository {
                     listingId = "stay-sr-1",
                     listingTitle = "Angkor Lotus Garden Homestay",
                     listingCity = "Siem Reap",
-                    listingPhotoUrl = "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1000&q=80",
+                    listingPhotoUrl = R.drawable.stay_room_wood_headboard,
                     listingType = StayType.HOMESTAY,
                     userId = "user-traveller-1",
                     guestName = "Sokha Chan",
@@ -432,7 +434,7 @@ class MockStayEaseRepository : StayEaseRepository {
                     listingId = "stay-pp-1",
                     listingTitle = "Mekong Breeze Boutique Hotel",
                     listingCity = "Phnom Penh",
-                    listingPhotoUrl = "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80",
+                    listingPhotoUrl = R.drawable.stay_rooftop_pool,
                     listingType = StayType.HOTEL,
                     userId = "user-traveller-2",
                     guestName = "Vannak Keo",

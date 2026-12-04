@@ -31,6 +31,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,28 +43,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.rupp.stayease.model.Booking
-import com.rupp.stayease.model.Listing
-import com.rupp.stayease.model.calculateNights
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.stayease.data.MockStayEaseRepository
+import com.example.stayease.model.Booking
+import com.example.stayease.model.Listing
+import com.example.stayease.model.calculateNights
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.BookingStatusBadge
 import com.example.stayease.ui.components.ListingPhoto
 import com.example.stayease.ui.components.StayTypeBadge
-import com.rupp.stayease.ui.theme.ConfirmedGreen
-import com.rupp.stayease.ui.theme.ConfirmedGreenBg
+import com.example.stayease.ui.theme.ConfirmedGreen
+import com.example.stayease.ui.theme.ConfirmedGreenBg
+import com.example.stayease.ui.theme.StayEaseTheme
+import com.example.stayease.ui.theme.StayGreen
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 private val DateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, dd MMM yyyy")
 
-/**
- * Two-step booking screen:
- *  1. Review  -> shows the stay, dates, guests and price breakdown, with a "Confirm booking" button.
- *  2. Success -> shows the reference code and a link to My Trips.
- *
- * Navigation is injected via callbacks so this composable stays independent of the nav setup.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookingConfirmScreen(
@@ -70,21 +70,27 @@ fun BookingConfirmScreen(
     checkIn: LocalDate,
     checkOut: LocalDate,
     guests: Int,
-    viewModel: StayEaseViewModel,
-    onBack: () -> Unit,
-    onViewTrips: () -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: StayEaseViewModel = viewModel(),
+    onBack: () -> Unit = {},
+    onViewTrips: () -> Unit = {},
+    initialConfirmedBooking: Booking? = null,
 ) {
     val listing = remember(listingId) { viewModel.getListingById(listingId) }
 
     var isBooking by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var confirmedBooking by remember { mutableStateOf<Booking?>(null) }
+    var confirmedBooking by remember { mutableStateOf(initialConfirmedBooking) }
 
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = StayGreen,
+                    titleContentColor = Color.White,
+                    navigationIconContentColor = Color.White,
+                ),
                 title = {
                     Text(if (confirmedBooking == null) "Confirm booking" else "Booking confirmed")
                 },
@@ -148,10 +154,6 @@ fun BookingConfirmScreen(
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Review step
-// ---------------------------------------------------------------------------------------------
-
 @Composable
 private fun ReviewContent(
     listing: Listing,
@@ -178,7 +180,7 @@ private fun ReviewContent(
         ) {
             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 ListingPhoto(
-                    photoUrl = listing.photoUrls.firstOrNull().orEmpty(),
+                    photoResId = listing.photoUrls.firstOrNull() ?: 0,
                     title = listing.title,
                     stayType = listing.type,
                     modifier = Modifier.size(84.dp).clip(RoundedCornerShape(12.dp)),
@@ -272,10 +274,6 @@ private fun ReviewBottomBar(totalUsd: Int, isBooking: Boolean, onConfirm: () -> 
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Success step
-// ---------------------------------------------------------------------------------------------
-
 @Composable
 private fun SuccessContent(booking: Booking) {
     Column(
@@ -344,10 +342,6 @@ private fun SuccessBottomBar(onViewTrips: () -> Unit, onDone: () -> Unit) {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Shared bits
-// ---------------------------------------------------------------------------------------------
-
 @Composable
 private fun ListingNotFound(onBack: () -> Unit) {
     Column(
@@ -395,6 +389,35 @@ private fun DetailRow(label: String, value: String, emphasize: Boolean = false) 
             value,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (emphasize) FontWeight.ExtraBold else FontWeight.SemiBold,
+        )
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true, name = "1. Review Booking")
+@Composable
+private fun BookingConfirmReviewPreview() {
+    val sampleListing = MockStayEaseRepository.sampleListings().first()
+    StayEaseTheme {
+        BookingConfirmScreen(
+            listingId = sampleListing.id,
+            checkIn = LocalDate.now().plusDays(2),
+            checkOut = LocalDate.now().plusDays(4),
+            guests = 2,
+        )
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true, name = "2. Booking Confirmed")
+@Composable
+private fun BookingConfirmSuccessPreview() {
+    val sampleBooking = MockStayEaseRepository.sampleBookings().first()
+    StayEaseTheme {
+        BookingConfirmScreen(
+            listingId = sampleBooking.listingId,
+            checkIn = sampleBooking.checkInDate,
+            checkOut = sampleBooking.checkOutDate,
+            guests = sampleBooking.guestsCount,
+            initialConfirmedBooking = sampleBooking,
         )
     }
 }

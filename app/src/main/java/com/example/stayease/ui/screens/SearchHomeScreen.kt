@@ -1,4 +1,4 @@
-package com.rupp.stayease.ui.screens
+package com.example.stayease.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,16 +25,17 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.rupp.stayease.model.BookingStatus
-import com.rupp.stayease.model.Listing
-import com.rupp.stayease.ui.StayEaseViewModel
-import com.rupp.stayease.ui.components.AppDatePickerDialog
-import com.rupp.stayease.ui.components.FilterDialog
-import com.rupp.stayease.ui.components.ListingCardItem
-import com.rupp.stayease.ui.components.SearchHeaderCard
-import com.rupp.stayease.ui.components.StayEaseTopHeader
-import com.rupp.stayease.ui.theme.ConfirmedGreen
-import com.rupp.stayease.ui.theme.StayEaseTheme
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.stayease.model.BookingStatus
+import com.example.stayease.model.Listing
+import com.example.stayease.ui.StayEaseViewModel
+import com.example.stayease.ui.components.AppDatePickerDialog
+import com.example.stayease.ui.components.FilterDialog
+import com.example.stayease.ui.components.ListingCardItem
+import com.example.stayease.ui.components.SearchHeaderCard
+import com.example.stayease.ui.components.StayEaseTopHeader
+import com.example.stayease.ui.theme.ConfirmedGreen
+import com.example.stayease.ui.theme.StayEaseTheme
 
 @Composable
 fun SearchHomeScreen(
@@ -67,7 +68,7 @@ fun SearchHomeScreen(
         containerColor = Color(0xFFF6F9F8),
         topBar = {
             StayEaseTopHeader(
-                userName = currentUser?.name ?: "Sokha Chan",
+                userName = currentUser?.name ?: "Cristaino",
                 activeTripsCount = activeTripsCount,
                 onTripsClick = onMyTripsClick,
                 onSignOutClick = onSignOutClick,
@@ -147,10 +148,7 @@ fun SearchHomeScreen(
                 ) { listing ->
                     ListingCardItem(
                         listing = listing,
-                        onClick = {
-                            viewModel.selectListing(listing)
-                            onListingClick(listing)
-                        },
+                        onClick = { onListingClick(listing) },
                     )
                 }
             }
@@ -194,7 +192,7 @@ fun SearchHomeScreen(
 fun SearchHomeScreenPreview() {
     StayEaseTheme {
         SearchHomeScreen(
-            viewModel = StayEaseViewModel(),
+            viewModel = viewModel(),
             onListingClick = {},
             onMyTripsClick = {},
             onSignOutClick = {},

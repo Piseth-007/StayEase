@@ -1,5 +1,7 @@
-package com.rupp.stayease.ui.components
+package com.example.stayease.ui.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,19 +11,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Cottage
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Hotel
 import androidx.compose.material.icons.filled.LocationOn
@@ -40,8 +46,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,10 +60,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,31 +67,30 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import coil.compose.AsyncImage
-import com.rupp.stayease.model.Booking
-import com.rupp.stayease.model.BookingStatus
-import com.rupp.stayease.model.Listing
-import com.rupp.stayease.model.StayType
-import com.rupp.stayease.ui.theme.CancelledRed
-import com.rupp.stayease.ui.theme.CancelledRedBg
-import com.rupp.stayease.ui.theme.ConfirmedGreen
-import com.rupp.stayease.ui.theme.ConfirmedGreenBg
-import com.rupp.stayease.ui.theme.StarGold
-import com.rupp.stayease.ui.theme.TealContainerLight
-import com.rupp.stayease.ui.theme.TealPrimaryLight
+import com.example.stayease.R
+import com.example.stayease.model.Booking
+import com.example.stayease.model.BookingStatus
+import com.example.stayease.model.Listing
+import com.example.stayease.model.StayType
+import com.example.stayease.ui.theme.CancelledRed
+import com.example.stayease.ui.theme.CancelledRedBg
+import com.example.stayease.ui.theme.ConfirmedGreen
+import com.example.stayease.ui.theme.ConfirmedGreenBg
+import com.example.stayease.ui.theme.StarGold
+import com.example.stayease.ui.theme.StayGreen
+import com.example.stayease.ui.theme.TealContainerLight
+import com.example.stayease.ui.theme.TealPrimaryLight
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/**
- * Top Header bar showing Logo "StayEase", user greeting, active trips badge, and logout/sign-in.
- */
 @Composable
 fun StayEaseTopHeader(
     userName: String,
@@ -98,117 +99,135 @@ fun StayEaseTopHeader(
     onSignOutClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = StayGreen,
     ) {
-        Column {
-            Text(
-                text = "StayEase",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = TealPrimaryLight,
-            )
-            Text(
-                text = "Hello, $userName",
-                fontSize = 14.sp,
-                color = Color.Gray,
-            )
-        }
-
         Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            IconButton(onClick = onTripsClick) {
+            Column {
+                Text(
+                    text = "StayEase",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                )
+                Text(
+                    text = "Hello, $userName",
+                    fontSize = 14.sp,
+                    color = Color.White.copy(alpha = 0.85f),
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 BadgedBox(
+                    modifier = Modifier.padding(end = 4.dp),
                     badge = {
                         if (activeTripsCount > 0) {
                             Badge(
-                                containerColor = Color(0xFFC62828),
+                                containerColor = CancelledRed,
                                 contentColor = Color.White,
+                                modifier = Modifier.border(1.5.dp, StayGreen, CircleShape),
                             ) {
                                 Text(
                                     text = activeTripsCount.toString(),
+                                    color = Color.White,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
+                                    lineHeight = 11.sp,
                                 )
                             }
                         }
-                    }
+                    },
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .background(Color(0xFFEEEEEE), CircleShape),
-                        contentAlignment = Alignment.Center,
+                    Surface(
+                        onClick = onTripsClick,
+                        modifier = Modifier.size(42.dp),
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.18f),
                     ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Luggage,
+                                contentDescription = "My Trips",
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    onClick = onSignOutClick,
+                    modifier = Modifier.size(42.dp),
+                    shape = CircleShape,
+                    color = Color.White.copy(alpha = 0.18f),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Default.Luggage,
-                            contentDescription = "My Trips",
-                            tint = Color(0xFF424242),
-                            modifier = Modifier.size(22.dp),
+                            imageVector = Icons.AutoMirrored.Outlined.Logout,
+                            contentDescription = "Sign Out",
+                            tint = Color.White,
+                            modifier = Modifier.size(21.dp),
                         )
                     }
                 }
-            }
-
-            IconButton(onClick = onSignOutClick) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.Logout,
-                    contentDescription = "Sign Out",
-                    tint = Color(0xFF424242),
-                    modifier = Modifier.size(24.dp),
-                )
             }
         }
     }
 }
 
-/**
- * Top header for secondary screens with a back button and title (e.g. "My Trips").
- */
 @Composable
 fun StayEaseScreenHeader(
     title: String,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = StayGreen,
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(40.dp)
-                .background(Color(0xFFEEEEEE), CircleShape)
-                .clickable(onClick = onBackClick),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Default.ArrowBack,
-                contentDescription = "Back",
-                tint = Color.Black,
+            Surface(
+                onClick = onBackClick,
+                modifier = Modifier.size(40.dp),
+                shape = CircleShape,
+                color = Color.White.copy(alpha = 0.18f),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Color.White,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = title,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
             )
         }
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = title,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.Black,
-        )
     }
 }
 
-/**
- * Interactive Search & Filter Card widget as seen on the SearchHomeScreen mockup.
- */
 @Composable
 fun SearchHeaderCard(
     query: String,
@@ -242,36 +261,6 @@ fun SearchHeaderCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // 1. Search text input
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = {
-                    Text(
-                        "Search city or property (e.g. Siem Reap)",
-                        color = Color.Gray,
-                        fontSize = 14.sp,
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = "Search Icon",
-                        tint = Color.DarkGray,
-                    )
-                },
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedBorderColor = Color(0xFFCCCCCC),
-                    focusedBorderColor = TealPrimaryLight,
-                    focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color.White,
-                ),
-                singleLine = true,
-            )
-
-            // 2. Horizontal City Chips
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -303,6 +292,34 @@ fun SearchHeaderCard(
                     }
                 }
             }
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = {
+                    Text(
+                        "Search city or property (e.g. Siem Reap)",
+                        color = Color.Gray,
+                        fontSize = 14.sp,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Search Icon",
+                        tint = Color.DarkGray,
+                    )
+                },
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedBorderColor = Color(0xFFCCCCCC),
+                    focusedBorderColor = TealPrimaryLight,
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White,
+                ),
+                singleLine = true,
+            )
+
 
             // 3. Date Selection Row (Check-in & Check-out)
             Row(
@@ -320,9 +337,7 @@ fun SearchHeaderCard(
                         containerColor = Color.White,
                         contentColor = Color.Black,
                     ),
-                    border = ButtonDefaults.outlinedButtonBorder.copy(
-                        brush = Brush.horizontalGradient(listOf(Color(0xFFCCCCCC), Color(0xFFCCCCCC)))
-                    ),
+                    border = BorderStroke(1.dp, Color(0xFFCCCCCC)),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -355,9 +370,7 @@ fun SearchHeaderCard(
                         containerColor = Color.White,
                         contentColor = Color.Black,
                     ),
-                    border = ButtonDefaults.outlinedButtonBorder.copy(
-                        brush = Brush.horizontalGradient(listOf(Color(0xFFCCCCCC), Color(0xFFCCCCCC)))
-                    ),
+                    border = BorderStroke(1.dp, Color(0xFFCCCCCC)),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -437,9 +450,7 @@ fun SearchHeaderCard(
                         containerColor = Color.White,
                         contentColor = Color.Black,
                     ),
-                    border = ButtonDefaults.outlinedButtonBorder.copy(
-                        brush = Brush.horizontalGradient(listOf(Color(0xFFCCCCCC), Color(0xFFCCCCCC)))
-                    ),
+                    border = BorderStroke(1.dp, Color(0xFFCCCCCC)),
                 ) {
                     Icon(
                         imageVector = Icons.Default.Tune,
@@ -459,15 +470,14 @@ fun SearchHeaderCard(
     }
 }
 
-/**
- * Listing Card Item matching SearchHomeScreen mockup design.
- */
 @Composable
 fun ListingCardItem(
     listing: Listing,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val photoResId = listing.photoUrls.firstOrNull() ?: 0
+
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -478,25 +488,21 @@ fun ListingCardItem(
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Top Section (Image or Fallback Gradient Banner with Icon & Pill)
+            // Top Section with a bundled image behind any listing photo.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(180.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color(0xFF148B79), Color(0xFF0F685A))
-                        )
-                    ),
+                    .height(180.dp),
             ) {
-                // Background image if valid URL available
-                if (listing.photoUrls.isNotEmpty()) {
-                    AsyncImage(
-                        model = listing.photoUrls.first(),
-                        contentDescription = listing.title,
-                        modifier = Modifier.matchParentSize(),
-                        contentScale = ContentScale.Crop,
-                    )
+                Image(
+                    painter = painterResource(
+                        if (photoResId != 0) photoResId else R.drawable.stay_lobby_reception
+                    ),
+                    contentDescription = listing.title,
+                    modifier = Modifier.matchParentSize(),
+                    contentScale = ContentScale.Crop,
+                )
+                if (photoResId != 0) {
                     // Dark dimming overlay for contrast
                     Box(
                         modifier = Modifier
@@ -504,12 +510,34 @@ fun ListingCardItem(
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
-                                        Color.Black.copy(alpha = 0.25f),
-                                        Color.Black.copy(alpha = 0.55f)
+                                        Color.Black.copy(alpha = 0.15f),
+                                        Color.Black.copy(alpha = 0.35f)
                                     )
                                 )
                             )
                     )
+                }
+
+                // Center icon and stay name artwork when no photo is available
+                if (listing.photoUrls.isEmpty()) {
+                    Column(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(
+                            imageVector = getStayTypeIcon(listing.type),
+                            contentDescription = listing.type.label,
+                            tint = Color.White,
+                            modifier = Modifier.size(44.dp),
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = listing.title,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
                 }
 
                 // Top-Left Pill Tag (Hotel / Homestay / Guesthouse)
@@ -526,26 +554,6 @@ fun ListingCardItem(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF004D40),
-                    )
-                }
-
-                // Center Icon + Stay Name artwork as featured on mockups
-                Column(
-                    modifier = Modifier.align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(
-                        imageVector = getStayTypeIcon(listing.type),
-                        contentDescription = listing.type.label,
-                        tint = Color.White,
-                        modifier = Modifier.size(44.dp),
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = listing.title,
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
                     )
                 }
             }
@@ -702,7 +710,7 @@ fun BookingCardItem(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Thumbnail Box with Icon & Short Text
+                // Listing thumbnail, with the stay-type placeholder when no drawable is set.
                 Box(
                     modifier = Modifier
                         .size(72.dp)
@@ -714,24 +722,33 @@ fun BookingCardItem(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            imageVector = getStayTypeIcon(booking.listingType),
+                    if (booking.listingPhotoUrl != 0) {
+                        Image(
+                            painter = painterResource(booking.listingPhotoUrl),
                             contentDescription = booking.listingTitle,
-                            tint = Color.White,
-                            modifier = Modifier.size(28.dp),
+                            modifier = Modifier.matchParentSize(),
+                            contentScale = ContentScale.Crop,
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = booking.listingTitle.take(6) + "...",
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 1,
-                        )
+                    } else {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = getStayTypeIcon(booking.listingType),
+                                contentDescription = booking.listingTitle,
+                                tint = Color.White,
+                                modifier = Modifier.size(28.dp),
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = booking.listingTitle.take(6) + "...",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
 
@@ -766,7 +783,7 @@ fun BookingCardItem(
                 }
             }
 
-            Divider(color = Color(0xFFEEEEEE), thickness = 1.dp)
+            HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 1.dp)
 
             // 3. Footer Row (Total Price & Cancel Button)
             Row(
@@ -796,9 +813,7 @@ fun BookingCardItem(
                             containerColor = Color.White,
                             contentColor = CancelledRed,
                         ),
-                        border = ButtonDefaults.outlinedButtonBorder.copy(
-                            brush = Brush.horizontalGradient(listOf(Color(0xFFD32F2F), Color(0xFFD32F2F)))
-                        ),
+                        border = BorderStroke(1.dp, Color(0xFFD32F2F)),
                     ) {
                         Text(
                             text = "Cancel Booking",
@@ -866,7 +881,7 @@ fun FilterDialog(
                     fontWeight = FontWeight.Bold,
                 )
 
-                StayType.values().forEach { type ->
+                StayType.entries.forEach { type ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -948,7 +963,104 @@ fun AppDatePickerDialog(
     }
 }
 
-fun getStayTypeIcon(type: StayType): ImageVector {
+@Composable
+fun BookingStatusBadge(status: BookingStatus, modifier: Modifier = Modifier) {
+    val bg = if (status == BookingStatus.CONFIRMED) ConfirmedGreenBg else CancelledRedBg
+    val fg = if (status == BookingStatus.CONFIRMED) ConfirmedGreen else CancelledRed
+    val label = if (status == BookingStatus.CONFIRMED) "Confirmed" else "Cancelled"
+
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(999.dp),
+        color = bg,
+    ) {
+        Text(
+            text = label,
+            color = fg,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+fun StayTypeBadge(type: StayType, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+    ) {
+        Text(
+            text = type.label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+fun ListingPhoto(
+    photoResId: Int,
+    title: String,
+    stayType: StayType,
+    modifier: Modifier = Modifier,
+) {
+
+    val fallbackContent: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            TealPrimaryLight,
+                            Color(0xFF1D8C7A),
+                            Color(0xFF2CA591),
+                        )
+                    )
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(
+                    imageVector = when (stayType) {
+                        StayType.HOTEL -> Icons.Default.Hotel
+                        StayType.GUESTHOUSE -> Icons.Default.Apartment
+                        StayType.HOMESTAY -> Icons.Default.Cottage
+                    },
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.9f),
+                    modifier = Modifier.size(32.dp),
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.9f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+        }
+    }
+
+    if (photoResId == 0) {
+        Box(modifier = modifier) { fallbackContent() }
+    } else {
+        Image(
+            painter = painterResource(photoResId),
+            contentDescription = title,
+            contentScale = ContentScale.Crop,
+            modifier = modifier,
+        )
+    }
+}
+
+private fun getStayTypeIcon(type: StayType): ImageVector {
     return when (type) {
         StayType.HOTEL -> Icons.Default.Hotel
         StayType.HOMESTAY -> Icons.Default.Home

@@ -1,15 +1,15 @@
-package com.rupp.stayease.ui
+package com.example.stayease.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.rupp.stayease.data.MockStayEaseRepository
-import com.rupp.stayease.data.StayEaseRepository
-import com.rupp.stayease.model.Booking
-import com.rupp.stayease.model.Listing
-import com.rupp.stayease.model.SearchFilters
-import com.rupp.stayease.model.StayType
-import com.rupp.stayease.model.User
-import com.rupp.stayease.model.UserRole
+import com.example.stayease.data.MockStayEaseRepository
+import com.example.stayease.data.StayEaseRepository
+import com.example.stayease.model.Booking
+import com.example.stayease.model.Listing
+import com.example.stayease.model.SearchFilters
+import com.example.stayease.model.StayType
+import com.example.stayease.model.User
+import com.example.stayease.model.UserRole
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,7 +24,23 @@ class StayEaseViewModel(
 ) : ViewModel() {
 
     val currentUser: StateFlow<User?> = repository.currentUser
-    val bookings: StateFlow<List<Booking>> = repository.bookings
+    val allListings: StateFlow<List<Listing>> = repository.listings
+    val allBookings: StateFlow<List<Booking>> = repository.bookings
+
+    val bookings: StateFlow<List<Booking>> = combine(
+        repository.bookings,
+        repository.currentUser,
+    ) { all, user ->
+        when {
+            user == null -> all
+            user.role == UserRole.ADMIN -> all
+            else -> all.filter { it.userId == user.id }
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = repository.bookings.value,
+    )
 
     private val _cityQuery = MutableStateFlow("")
     val cityQuery: StateFlow<String> = _cityQuery.asStateFlow()
@@ -47,24 +63,6 @@ class StayEaseViewModel(
     private val _maxPriceUsd = MutableStateFlow(300)
     val maxPriceUsd: StateFlow<Int> = _maxPriceUsd.asStateFlow()
 
-    private val _selectedListing = MutableStateFlow<Listing?>(null)
-    val selectedListing: StateFlow<Listing?> = _selectedListing.asStateFlow()
-
-    private val _lastCreatedBooking = MutableStateFlow<Booking?>(null)
-    val lastCreatedBooking: StateFlow<Booking?> = _lastCreatedBooking.asStateFlow()
-
-    private val _bookingError = MutableStateFlow<String?>(null)
-    val bookingError: StateFlow<String?> = _bookingError.asStateFlow()
-
-    init {
-        // Automatically sign in as demo traveller if no user signed in
-        if (currentUser.value == null) {
-            viewModelScope.launch {
-                repository.signInDemo(UserRole.TRAVELLER)
-            }
-        }
-    }
-
     private val searchFiltersFlow = combine(
         _cityQuery,
         _selectedCity,
@@ -82,10 +80,11 @@ class StayEaseViewModel(
 
     val filteredListings: StateFlow<List<Listing>> = combine(
         repository.listings,
+        repository.bookings,
         searchFiltersFlow,
         _selectedTypes,
         _maxPriceUsd,
-    ) { _, filters, types, maxPrice ->
+    ) { _, _, filters, types, maxPrice ->
         val finalFilters = filters.copy(
             maxPriceUsd = maxPrice,
             selectedTypes = types,
@@ -94,7 +93,14 @@ class StayEaseViewModel(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = emptyList()
+        initialValue = repository.searchAvailableListings(
+            SearchFilters(
+                checkInDate = _checkInDate.value,
+                checkOutDate = _checkOutDate.value,
+                guests = _guestsCount.value,
+                maxPriceUsd = _maxPriceUsd.value,
+            )
+        ),
     )
 
     fun onCityQueryChanged(query: String) {
@@ -149,37 +155,26 @@ class StayEaseViewModel(
         _maxPriceUsd.value = price
     }
 
-    fun selectListing(listing: Listing) {
-        _selectedListing.value = listing
+    fun getListingById(listingId: String): Listing? {
+        return repository.getListingById(listingId)
     }
 
-    fun selectListingById(id: String) {
-        _selectedListing.value = repository.getListingById(id)
-    }
-
-    fun clearBookingError() {
-        _bookingError.value = null
-    }
-
-    suspend fun createBooking(
+    fun createInstantBooking(
         listingId: String,
-        checkIn: LocalDate = _checkInDate.value,
-        checkOut: LocalDate = _checkOutDate.value,
-        guests: Int = _guestsCount.value,
-    ): Result<Booking> {
-        val result = repository.createInstantBooking(
-            listingId = listingId,
-            checkIn = checkIn,
-            checkOut = checkOut,
-            guestsCount = guests,
-        )
-        result.onSuccess { booking ->
-            _lastCreatedBooking.value = booking
-            _bookingError.value = null
-        }.onFailure { ex ->
-            _bookingError.value = ex.message
+        checkIn: LocalDate,
+        checkOut: LocalDate,
+        guestsCount: Int,
+        onResult: (Result<Booking>) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val result = repository.createInstantBooking(
+                listingId = listingId,
+                checkIn = checkIn,
+                checkOut = checkOut,
+                guestsCount = guestsCount,
+            )
+            onResult(result)
         }
-        return result
     }
 
     fun cancelBooking(bookingId: String) {
@@ -188,9 +183,16 @@ class StayEaseViewModel(
         }
     }
 
-    fun signInDemo(role: UserRole) {
+    fun toggleListingAvailability(listingId: String, available: Boolean) {
         viewModelScope.launch {
-            repository.signInDemo(role)
+            repository.toggleListingAvailability(listingId, available)
+        }
+    }
+
+    fun saveListing(listing: Listing, onResult: (Result<Listing>) -> Unit = {}) {
+        viewModelScope.launch {
+            val result = repository.saveListing(listing)
+            onResult(result)
         }
     }
 

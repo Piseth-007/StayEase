@@ -1,4 +1,4 @@
-package com.rupp.stayease.ui.screens
+package com.example.stayease.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,11 +30,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.rupp.stayease.ui.StayEaseViewModel
-import com.rupp.stayease.ui.components.BookingCardItem
-import com.rupp.stayease.ui.components.StayEaseScreenHeader
-import com.rupp.stayease.ui.theme.StayEaseTheme
-import com.rupp.stayease.ui.theme.TealPrimaryLight
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.stayease.ui.StayEaseViewModel
+import com.example.stayease.ui.components.BookingCardItem
+import com.example.stayease.ui.components.StayEaseScreenHeader
+import com.example.stayease.ui.theme.StayEaseTheme
+import com.example.stayease.ui.theme.TealPrimaryLight
 
 @Composable
 fun MyTripsScreen(
@@ -129,7 +130,7 @@ fun MyTripsScreen(
 fun MyTripsScreenPreview() {
     StayEaseTheme {
         MyTripsScreen(
-            viewModel = StayEaseViewModel(),
+            viewModel = viewModel(),
             onBackClick = {},
         )
     }

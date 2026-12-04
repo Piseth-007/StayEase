@@ -1,4 +1,4 @@
-package com.rupp.stayease.ui.theme
+package com.example.stayease.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
