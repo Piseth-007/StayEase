@@ -7,10 +7,10 @@ plugins {
 }
 
 android {
-    namespace = "com.rupp.stayease"
+    namespace = "com.example.stayease"
     compileSdk = 37
     defaultConfig {
-        applicationId = "com.rupp.stayease"
+        applicationId = "com.example.stayease"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
