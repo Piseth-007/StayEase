@@ -14,13 +14,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Luggage
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,9 +37,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.stayease.model.Booking
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.BookingCardItem
 import com.example.stayease.ui.components.StayEaseScreenHeader
+import com.example.stayease.ui.theme.CancelledRed
 import com.example.stayease.ui.theme.StayEaseTheme
 import com.example.stayease.ui.theme.TealPrimaryLight
 
@@ -44,6 +52,65 @@ fun MyTripsScreen(
     modifier: Modifier = Modifier,
 ) {
     val bookings by viewModel.bookings.collectAsStateWithLifecycle()
+    var bookingToCancel by remember { mutableStateOf<Booking?>(null) }
+
+    bookingToCancel?.let { booking ->
+        AlertDialog(
+            onDismissRequest = { bookingToCancel = null },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(16.dp),
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = "Confirm cancellation",
+                    tint = CancelledRed,
+                    modifier = Modifier.size(28.dp),
+                )
+            },
+            title = {
+                Text(
+                    text = "Cancel Booking?",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Black,
+                )
+            },
+            text = {
+                Text(
+                    text = "Are you sure you want to cancel your booking at ${booking.listingTitle} (Ref: ${booking.referenceCode})? This action cannot be undone.",
+                    fontSize = 14.sp,
+                    color = Color(0xFF444444),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.cancelBooking(booking.id)
+                        bookingToCancel = null
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = CancelledRed),
+                ) {
+                    Text(
+                        text = "Yes, Cancel",
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { bookingToCancel = null },
+                ) {
+                    Text(
+                        text = "Keep Booking",
+                        fontWeight = FontWeight.SemiBold,
+                        color = TealPrimaryLight,
+                    )
+                }
+            },
+        )
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -107,7 +174,7 @@ fun MyTripsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 104.dp),
             ) {
                 items(
                     items = bookings,
@@ -116,7 +183,7 @@ fun MyTripsScreen(
                     BookingCardItem(
                         booking = booking,
                         onCancelClick = {
-                            viewModel.cancelBooking(booking.id)
+                            bookingToCancel = booking
                         },
                     )
                 }

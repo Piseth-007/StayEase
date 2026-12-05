@@ -2,7 +2,6 @@ package com.example.stayease.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,6 +55,7 @@ fun SearchHomeScreen(
     val guestsCount by viewModel.guestsCount.collectAsStateWithLifecycle()
     val selectedTypes by viewModel.selectedTypes.collectAsStateWithLifecycle()
     val maxPriceUsd by viewModel.maxPriceUsd.collectAsStateWithLifecycle()
+    val savedListingIds by viewModel.savedListingIds.collectAsStateWithLifecycle()
 
     var showCheckInDatePicker by remember { mutableStateOf(false) }
     var showCheckOutDatePicker by remember { mutableStateOf(false) }
@@ -79,7 +79,7 @@ fun SearchHomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(bottom = 24.dp),
+            contentPadding = PaddingValues(bottom = 104.dp),
         ) {
             // 1. Top Search & Filter Card Component
             item {
@@ -149,6 +149,8 @@ fun SearchHomeScreen(
                     ListingCardItem(
                         listing = listing,
                         onClick = { onListingClick(listing) },
+                        isSaved = listing.id in savedListingIds,
+                        onToggleSave = { viewModel.toggleSavedListing(listing.id) },
                     )
                 }
             }

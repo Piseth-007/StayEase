@@ -1,5 +1,6 @@
 package com.example.stayease.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -28,6 +30,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Cottage
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Hotel
 import androidx.compose.material.icons.filled.LocationOn
@@ -37,6 +41,10 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -475,6 +483,8 @@ fun ListingCardItem(
     listing: Listing,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isSaved: Boolean = false,
+    onToggleSave: (() -> Unit)? = null,
 ) {
     val photoResId = listing.photoUrls.firstOrNull() ?: 0
 
@@ -555,6 +565,29 @@ fun ListingCardItem(
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF004D40),
                     )
+                }
+
+                // Top-Right Save (Heart) Button
+                if (onToggleSave != null) {
+                    Surface(
+                        onClick = onToggleSave,
+                        modifier = Modifier
+                            .padding(10.dp)
+                            .size(36.dp)
+                            .align(Alignment.TopEnd),
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.9f),
+                        shadowElevation = 2.dp,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isSaved) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                contentDescription = if (isSaved) "Remove from saved" else "Save stay",
+                                tint = if (isSaved) CancelledRed else Color(0xFF222222),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                 }
             }
 
@@ -1065,5 +1098,93 @@ private fun getStayTypeIcon(type: StayType): ImageVector {
         StayType.HOTEL -> Icons.Default.Hotel
         StayType.HOMESTAY -> Icons.Default.Home
         StayType.GUESTHOUSE -> Icons.Default.Home
+    }
+}
+
+enum class StayEaseBottomTab {
+    SEARCH,
+    SAVED,
+    BOOKINGS,
+    ACCOUNT,
+}
+
+@Composable
+fun StayEaseFloatingBottomBar(
+    selectedTab: StayEaseBottomTab,
+    isSignedIn: Boolean,
+    onTabSelected: (StayEaseBottomTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val items = listOf(
+        Triple(StayEaseBottomTab.SEARCH, "Search", Icons.Outlined.Search),
+        Triple(StayEaseBottomTab.SAVED, "Saved", Icons.Outlined.FavoriteBorder),
+        Triple(StayEaseBottomTab.BOOKINGS, "Bookings", Icons.Outlined.WorkOutline),
+        Triple(
+            StayEaseBottomTab.ACCOUNT,
+            if (isSignedIn) "Profile" else "Sign in",
+            Icons.Outlined.AccountCircle,
+        ),
+    )
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        shape = CircleShape,
+        color = Color.White.copy(alpha = 0.95f),
+        shadowElevation = 10.dp,
+        border = BorderStroke(1.dp, Color(0xFFE2E8E6)),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items.forEach { (tab, label, icon) ->
+                val isSelected = tab == selectedTab
+                val pillColor = animateColorAsState(
+                    targetValue = if (isSelected) Color(0xFFE9F0EE) else Color.Transparent,
+                    label = "tabPillColor",
+                ).value
+                val contentColor = animateColorAsState(
+                    targetValue = if (isSelected) TealPrimaryLight else Color(0xFF1A1A1A),
+                    label = "tabContentColor",
+                ).value
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(CircleShape)
+                        .background(pillColor)
+                        .clickable { onTabSelected(tab) }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = label,
+                            tint = contentColor,
+                            modifier = Modifier.size(24.dp),
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = label,
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = contentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
     }
 }

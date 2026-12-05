@@ -63,6 +63,20 @@ class StayEaseViewModel(
     private val _maxPriceUsd = MutableStateFlow(300)
     val maxPriceUsd: StateFlow<Int> = _maxPriceUsd.asStateFlow()
 
+    private val _savedListingIds = MutableStateFlow<Set<String>>(emptySet())
+    val savedListingIds: StateFlow<Set<String>> = _savedListingIds.asStateFlow()
+
+    val savedListings: StateFlow<List<Listing>> = combine(
+        repository.listings,
+        _savedListingIds,
+    ) { all, savedIds ->
+        all.filter { it.id in savedIds }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList(),
+    )
+
     private val searchFiltersFlow = combine(
         _cityQuery,
         _selectedCity,
@@ -153,6 +167,15 @@ class StayEaseViewModel(
 
     fun onMaxPriceChanged(price: Int) {
         _maxPriceUsd.value = price
+    }
+
+    fun toggleSavedListing(listingId: String) {
+        val current = _savedListingIds.value
+        _savedListingIds.value = if (listingId in current) {
+            current - listingId
+        } else {
+            current + listingId
+        }
     }
 
     fun getListingById(listingId: String): Listing? {
