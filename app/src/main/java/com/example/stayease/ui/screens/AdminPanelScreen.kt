@@ -1,8 +1,14 @@
 package com.example.stayease.ui.screens
 
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +22,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,11 +33,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Cottage
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Hotel
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.example.stayease.R
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -83,16 +99,16 @@ import com.example.stayease.model.StayType
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.BookingCardItem
 import com.example.stayease.ui.theme.BackgroundLight
-import com.example.stayease.ui.theme.OnSandContainerLight
+import com.example.stayease.ui.theme.OnSlateContainerLight
 import com.example.stayease.ui.theme.OnSurfaceVariantLight
-import com.example.stayease.ui.theme.OnTealContainerLight
-import com.example.stayease.ui.theme.OnTealPrimaryLight
+import com.example.stayease.ui.theme.OnNavyContainerLight
+import com.example.stayease.ui.theme.OnNavyPrimaryLight
 import com.example.stayease.ui.theme.StayEaseTheme
-import com.example.stayease.ui.theme.StayGreen
+import com.example.stayease.ui.theme.StayNavy
 import com.example.stayease.ui.theme.SurfaceLight
 import com.example.stayease.ui.theme.SurfaceVariantLight
-import com.example.stayease.ui.theme.TealContainerLight
-import com.example.stayease.ui.theme.TealPrimaryLight
+import com.example.stayease.ui.theme.NavyContainerLight
+import com.example.stayease.ui.theme.NavyPrimaryLight
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -120,7 +136,7 @@ fun AdminPanelScreen(
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = StayGreen,
+                    containerColor = StayNavy,
                     titleContentColor = Color.White,
                     actionIconContentColor = Color.White,
                 ),
@@ -173,8 +189,8 @@ fun AdminPanelScreen(
                         editingListing = null
                         showListingDialog = true
                     },
-                    containerColor = TealPrimaryLight,
-                    contentColor = OnTealPrimaryLight,
+                    containerColor = NavyPrimaryLight,
+                    contentColor = OnNavyPrimaryLight,
                     shape = RoundedCornerShape(16.dp),
                     icon = {
                         Icon(
@@ -226,11 +242,11 @@ fun AdminPanelScreen(
             PrimaryTabRow(
                 selectedTabIndex = selectedTabIndex,
                 containerColor = SurfaceLight,
-                contentColor = TealPrimaryLight,
+                contentColor = NavyPrimaryLight,
                 indicator = {
                     TabRowDefaults.PrimaryIndicator(
                         modifier = Modifier.tabIndicatorOffset(selectedTabIndex, matchContentSize = true),
-                        color = TealPrimaryLight,
+                        color = NavyPrimaryLight,
                     )
                 },
                 divider = {
@@ -246,8 +262,8 @@ fun AdminPanelScreen(
                             fontWeight = if (selectedTabIndex == 0) FontWeight.SemiBold else FontWeight.Medium,
                         )
                     },
-                    selectedContentColor = TealPrimaryLight,
-                    unselectedContentColor = TealPrimaryLight.copy(alpha = 0.85f),
+                    selectedContentColor = NavyPrimaryLight,
+                    unselectedContentColor = NavyPrimaryLight.copy(alpha = 0.85f),
                 )
                 Tab(
                     selected = selectedTabIndex == 1,
@@ -258,8 +274,8 @@ fun AdminPanelScreen(
                             fontWeight = if (selectedTabIndex == 1) FontWeight.SemiBold else FontWeight.Medium,
                         )
                     },
-                    selectedContentColor = TealPrimaryLight,
-                    unselectedContentColor = TealPrimaryLight.copy(alpha = 0.85f),
+                    selectedContentColor = NavyPrimaryLight,
+                    unselectedContentColor = NavyPrimaryLight.copy(alpha = 0.85f),
                 )
             }
 
@@ -329,7 +345,7 @@ private fun AdminMetricCard(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
-        color = TealContainerLight.copy(alpha = 0.55f),
+        color = NavyContainerLight.copy(alpha = 0.55f),
     ) {
         Column(
             modifier = Modifier
@@ -341,7 +357,7 @@ private fun AdminMetricCard(
                 text = value,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold,
-                color = TealPrimaryLight,
+                color = NavyPrimaryLight,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -389,37 +405,55 @@ private fun AdminListingCard(
                     modifier = Modifier
                         .size(76.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(TealContainerLight)
+                        .background(NavyContainerLight)
                         .background(
                             Brush.linearGradient(
                                 colors = listOf(
-                                    TealPrimaryLight,
-                                    TealPrimaryLight.copy(alpha = 0.78f),
+                                    NavyPrimaryLight,
+                                    NavyPrimaryLight.copy(alpha = 0.78f),
                                 ),
                             ),
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (listing.photoUrls.isNotEmpty()) {
-                        Image(
-                            painter = painterResource(listing.photoUrls.first()),
+                    val primaryPhoto = listing.primaryPhoto
+                    if (primaryPhoto != null) {
+                        AsyncImage(
+                            model = primaryPhoto,
                             contentDescription = listing.title,
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop,
                         )
+                        if (listing.allPhotos.size > 1) {
+                            Surface(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(4.dp),
+                                shape = RoundedCornerShape(6.dp),
+                                color = Color.Black.copy(alpha = 0.65f),
+                            ) {
+                                Text(
+                                    text = "${listing.allPhotos.size}",
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                )
+                            }
+                        }
                     } else {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                tint = OnTealPrimaryLight.copy(alpha = 0.9f),
+                                tint = OnNavyPrimaryLight.copy(alpha = 0.9f),
                                 modifier = Modifier.size(36.dp),
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = listing.title,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = OnTealPrimaryLight.copy(alpha = 0.9f),
+                                color = OnNavyPrimaryLight.copy(alpha = 0.9f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 6.dp),
@@ -436,13 +470,13 @@ private fun AdminListingCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = TealContainerLight,
+                        color = NavyContainerLight,
                     ) {
                         Text(
                             text = listing.type.label,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = OnTealContainerLight,
+                            color = OnNavyContainerLight,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
@@ -451,7 +485,7 @@ private fun AdminListingCard(
                         text = listing.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = OnSandContainerLight,
+                        color = OnSlateContainerLight,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -482,8 +516,8 @@ private fun AdminListingCard(
                         checked = listing.isAvailable,
                         onCheckedChange = onToggleAvailability,
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = OnTealPrimaryLight,
-                            checkedTrackColor = TealPrimaryLight,
+                            checkedThumbColor = OnNavyPrimaryLight,
+                            checkedTrackColor = NavyPrimaryLight,
                             uncheckedThumbColor = SurfaceLight,
                             uncheckedTrackColor = SurfaceVariantLight,
                         ),
@@ -493,7 +527,7 @@ private fun AdminListingCard(
                         text = if (listing.isAvailable) "Bookable" else "Paused",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = OnSandContainerLight,
+                        color = OnSlateContainerLight,
                     )
                 }
 
@@ -503,7 +537,7 @@ private fun AdminListingCard(
                     border = BorderStroke(1.dp, OnSurfaceVariantLight.copy(alpha = 0.3f)),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = OnSandContainerLight,
+                        contentColor = OnSlateContainerLight,
                     ),
                 ) {
                     Icon(
@@ -524,12 +558,26 @@ private fun AdminListingCard(
     }
 }
 
+private val PresetStayPhotos = listOf(
+    R.drawable.stay_rooftop_pool to "Rooftop Pool",
+    R.drawable.stay_lobby_reception to "Lobby",
+    R.drawable.stay_room_balcony to "Balcony Room",
+    R.drawable.stay_room_city_view to "City View",
+    R.drawable.stay_room_wood_headboard to "Wood Suite",
+    R.drawable.stay_suite_romantic to "Romantic Suite",
+    R.drawable.stay_pool_loungers to "Pool Loungers",
+    R.drawable.stay_restaurant to "Restaurant",
+    R.drawable.stay_room_art to "Art Room",
+    R.drawable.stay_national_museum to "Heritage View",
+)
+
 @Composable
 private fun ListingEditorDialog(
     initial: Listing?,
     onDismiss: () -> Unit,
     onSave: (Listing) -> Unit,
 ) {
+    val context = LocalContext.current
     var title by remember(initial) { mutableStateOf(initial?.title.orEmpty()) }
     var city by remember(initial) { mutableStateOf(initial?.city ?: "Phnom Penh") }
     var priceText by remember(initial) { mutableStateOf((initial?.pricePerNightUsd ?: 45).toString()) }
@@ -538,6 +586,30 @@ private fun ListingEditorDialog(
         mutableStateOf(initial?.description ?: "Comfortable stay with instant booking confirmation.")
     }
     var selectedType by remember(initial) { mutableStateOf(initial?.type ?: StayType.HOTEL) }
+    var selectedResIds by remember(initial) { mutableStateOf(initial?.photoUrls.orEmpty()) }
+    var selectedUris by remember(initial) { mutableStateOf(initial?.customPhotoUris.orEmpty()) }
+    var showPresetPicker by remember { mutableStateOf(false) }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 8),
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            val newUriStrings = uris.map { uri ->
+                try {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                } catch (_: SecurityException) {
+                    // Temporary read permission is still valid for this session
+                }
+                uri.toString()
+            }
+            selectedUris = (selectedUris + newUriStrings).distinct()
+        }
+    }
+
+    val allSelectedPhotos: List<Any> = selectedResIds + selectedUris
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -552,6 +624,229 @@ private fun ListingEditorDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                // Property Photos Section
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Property Photos (${allSelectedPhotos.size})",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = OnSlateContainerLight,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Surface(
+                                onClick = {
+                                    photoPickerLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                color = NavyContainerLight,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AddPhotoAlternate,
+                                        contentDescription = "Add from gallery",
+                                        tint = NavyPrimaryLight,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                    Text(
+                                        text = "Gallery",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = NavyPrimaryLight,
+                                    )
+                                }
+                            }
+                            Surface(
+                                onClick = { showPresetPicker = !showPresetPicker },
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (showPresetPicker) NavyPrimaryLight else SurfaceVariantLight,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Collections,
+                                        contentDescription = "Choose preset photos",
+                                        tint = if (showPresetPicker) Color.White else NavyPrimaryLight,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                    Text(
+                                        text = "Presets",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (showPresetPicker) Color.White else NavyPrimaryLight,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (allSelectedPhotos.isEmpty()) {
+                        Surface(
+                            onClick = {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(72.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            color = BackgroundLight,
+                            border = BorderStroke(1.dp, NavyPrimaryLight.copy(alpha = 0.25f)),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AddPhotoAlternate,
+                                    contentDescription = null,
+                                    tint = NavyPrimaryLight,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Tap to add photos for carousel",
+                                    fontSize = 12.sp,
+                                    color = OnSurfaceVariantLight,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
+                    } else {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            itemsIndexed(allSelectedPhotos) { index, photoModel ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(76.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .border(
+                                            width = if (index == 0) 2.dp else 1.dp,
+                                            color = if (index == 0) NavyPrimaryLight else Color(0xFFD5DFEA),
+                                            shape = RoundedCornerShape(10.dp),
+                                        ),
+                                ) {
+                                    AsyncImage(
+                                        model = photoModel,
+                                        contentDescription = "Listing photo ${index + 1}",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                    if (index == 0) {
+                                        Surface(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomStart)
+                                                .padding(4.dp),
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = NavyPrimaryLight.copy(alpha = 0.88f),
+                                        ) {
+                                            Text(
+                                                text = "Cover",
+                                                color = Color.White,
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                            )
+                                        }
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(3.dp)
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.Black.copy(alpha = 0.65f))
+                                            .clickable {
+                                                when (photoModel) {
+                                                    is Int -> selectedResIds = selectedResIds - photoModel
+                                                    is String -> selectedUris = selectedUris - photoModel
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Remove photo",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(visible = showPresetPicker) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "Tap presets to add or remove:",
+                                fontSize = 11.sp,
+                                color = OnSurfaceVariantLight,
+                            )
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(PresetStayPhotos) { (resId, label) ->
+                                    val isChosen = resId in selectedResIds
+                                    Box(
+                                        modifier = Modifier
+                                            .size(64.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .border(
+                                                width = if (isChosen) 2.dp else 1.dp,
+                                                color = if (isChosen) NavyPrimaryLight else Color(0xFFD5DFEA),
+                                                shape = RoundedCornerShape(10.dp),
+                                            )
+                                            .clickable {
+                                                selectedResIds = if (isChosen) {
+                                                    selectedResIds - resId
+                                                } else {
+                                                    selectedResIds + resId
+                                                }
+                                            },
+                                    ) {
+                                        AsyncImage(
+                                            model = resId,
+                                            contentDescription = label,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                        if (isChosen) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .background(NavyPrimaryLight.copy(alpha = 0.35f)),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.CheckCircle,
+                                                    contentDescription = "Selected",
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(22.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -621,7 +916,8 @@ private fun ListingEditorDialog(
                         description = description.trim(),
                         amenities = listOf("Free Wi-Fi", "Air Conditioning", "Breakfast Included"),
                         cancellationPolicy = "Free cancellation up to 24 hours before check-in.",
-                        photoUrls = emptyList(),
+                        photoUrls = selectedResIds,
+                        customPhotoUris = selectedUris,
                         isAvailable = true,
                         hostName = "StayEase Host",
                     )).copy(
@@ -631,6 +927,8 @@ private fun ListingEditorDialog(
                         pricePerNightUsd = price,
                         maxGuests = maxGuests,
                         description = description.trim(),
+                        photoUrls = selectedResIds,
+                        customPhotoUris = selectedUris,
                     )
                     onSave(listing)
                 },

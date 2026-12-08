@@ -43,7 +43,7 @@ import com.example.stayease.ui.components.BookingCardItem
 import com.example.stayease.ui.components.StayEaseScreenHeader
 import com.example.stayease.ui.theme.CancelledRed
 import com.example.stayease.ui.theme.StayEaseTheme
-import com.example.stayease.ui.theme.TealPrimaryLight
+import com.example.stayease.ui.theme.NavyPrimaryLight
 
 @Composable
 fun MyTripsScreen(
@@ -105,7 +105,7 @@ fun MyTripsScreen(
                     Text(
                         text = "Keep Booking",
                         fontWeight = FontWeight.SemiBold,
-                        color = TealPrimaryLight,
+                        color = NavyPrimaryLight,
                     )
                 }
             },
@@ -114,7 +114,7 @@ fun MyTripsScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = Color(0xFFF6F9F8),
+        containerColor = Color(0xFFF6F8FB),
         topBar = {
             StayEaseScreenHeader(
                 title = "My Trips",
@@ -158,7 +158,7 @@ fun MyTripsScreen(
                     Button(
                         onClick = onBackClick,
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = TealPrimaryLight),
+                        colors = ButtonDefaults.buttonColors(containerColor = NavyPrimaryLight),
                     ) {
                         Text(
                             text = "Explore Stays",

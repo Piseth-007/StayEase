@@ -13,6 +13,10 @@ data class User(
     val name: String,
     val email: String,
     val role: UserRole,
+    val phone: String = "",
+    val city: String = "Phnom Penh, Cambodia",
+    val memberSince: String = "2026",
+    val bio: String = "",
 )
 
 enum class StayType(val label: String) {
@@ -45,10 +49,17 @@ data class Listing(
     val amenities: List<String>,
     val cancellationPolicy: String,
     val photoUrls: List<Int>,
+    val customPhotoUris: List<String> = emptyList(),
     val isAvailable: Boolean = true,
     val hostName: String,
     val reviews: List<Review> = emptyList(),
-)
+) {
+    val allPhotos: List<Any>
+        get() = photoUrls + customPhotoUris
+
+    val primaryPhoto: Any?
+        get() = allPhotos.firstOrNull()
+}
 
 enum class BookingStatus {
     CONFIRMED,
@@ -62,6 +73,7 @@ data class Booking(
     val listingTitle: String,
     val listingCity: String,
     val listingPhotoUrl: Int,
+    val listingPhotoUri: String? = null,
     val listingType: StayType,
     val userId: String,
     val guestName: String,
@@ -74,7 +86,10 @@ data class Booking(
     val totalPriceUsd: Int,
     val status: BookingStatus,
     val createdAtLabel: String,
-)
+) {
+    val primaryPhoto: Any?
+        get() = listingPhotoUri?.takeIf { it.isNotBlank() } ?: listingPhotoUrl.takeIf { it != 0 }
+}
 
 data class SearchFilters(
     val cityQuery: String = "",

@@ -65,7 +65,7 @@ fun SearchHomeScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = Color(0xFFF6F9F8),
+        containerColor = Color(0xFFF6F8FB),
         topBar = {
             StayEaseTopHeader(
                 userName = currentUser?.name ?: "Cristaino",

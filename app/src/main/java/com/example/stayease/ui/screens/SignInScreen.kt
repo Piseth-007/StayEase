@@ -1,10 +1,17 @@
 package com.example.stayease.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,36 +20,37 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,25 +59,44 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.stayease.R
 import com.example.stayease.data.MockStayEaseRepository
 import com.example.stayease.data.StayEaseRepository
 import com.example.stayease.model.User
 import com.example.stayease.model.UserRole
+import com.example.stayease.ui.theme.BackgroundLight
+import com.example.stayease.ui.theme.CancelledRed
+import com.example.stayease.ui.theme.CancelledRedBg
+import com.example.stayease.ui.theme.GoldContainerLight
+import com.example.stayease.ui.theme.GoldTertiaryLight
+import com.example.stayease.ui.theme.NavyContainerLight
+import com.example.stayease.ui.theme.NavyPrimaryLight
 import com.example.stayease.ui.theme.StayEaseTheme
 import kotlinx.coroutines.launch
+
+private val AuthTextPrimary = Color(0xFF0F172A)
+private val AuthTextSecondary = Color(0xFF64748B)
+private val AuthFieldBorder = Color(0xFFD5DFEA)
+private val AuthPillBg = Color(0xFFEDF2F7)
 
 @Composable
 fun SignInScreen(
@@ -139,134 +166,199 @@ fun SignInScreenContent(
     var fullName by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    var confirmPassword by rememberSaveable { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
+    var confirmPasswordVisible by rememberSaveable { mutableStateOf(false) }
+    var localError by rememberSaveable { mutableStateOf<String?>(null) }
+    var showForgotPasswordDialog by rememberSaveable { mutableStateOf(false) }
+
     val focusManager = LocalFocusManager.current
+    val displayedError = localError ?: authError
+
+    val clearErrors = {
+        localError = null
+        onClearError()
+    }
 
     val submitAction = {
         focusManager.clearFocus()
         if (isCreateAccount) {
-            onRegister(fullName, email, password)
+            when {
+                fullName.isBlank() -> localError = "Please enter your full name."
+                email.isBlank() -> localError = "Please enter your email address."
+                password.length < 6 -> localError = "Password must be at least 6 characters."
+                password != confirmPassword -> localError = "Passwords do not match."
+                else -> {
+                    localError = null
+                    onRegister(fullName, email, password)
+                }
+            }
         } else {
+            localError = null
             onSignIn(email, password)
         }
     }
 
+    val textFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = NavyPrimaryLight,
+        unfocusedBorderColor = AuthFieldBorder,
+        focusedLabelColor = NavyPrimaryLight,
+        unfocusedLabelColor = AuthTextSecondary,
+        cursorColor = NavyPrimaryLight,
+        focusedContainerColor = Color.White,
+        unfocusedContainerColor = Color(0xFFFAFBFD),
+    )
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
+            .background(BackgroundLight)
             .navigationBarsPadding()
             .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .verticalScroll(rememberScrollState()),
     ) {
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // App Brand Mark
-        Surface(
-            modifier = Modifier.size(88.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.primary,
-            shadowElevation = 2.dp,
+        // 1. Atmospheric Hospitality Hero Banner
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(236.dp),
         ) {
             Image(
-                painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                contentDescription = "StayEase Logo",
+                painter = painterResource(id = R.drawable.stay_rooftop_pool),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(6.dp),
-            )
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        Text(
-            text = "StayEase",
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Text(
-            text = "Hotels, guesthouses & homestays with instant confirmation",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 12.dp),
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // Mode Switcher (Sign In / Create Account)
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            val options = listOf("Sign In", "Create Account")
-            options.forEachIndexed { index, label ->
-                val selected = (index == 0 && !isCreateAccount) || (index == 1 && isCreateAccount)
-                SegmentedButton(
-                    selected = selected,
-                    onClick = {
-                        isCreateAccount = index == 1
-                        onClearError()
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(
-                        index = index,
-                        count = options.size,
-                    ),
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        activeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        inactiveContainerColor = MaterialTheme.colorScheme.background,
-                        inactiveContentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
-                ) {
-                    Text(
-                        text = label,
-                        fontWeight = FontWeight.SemiBold,
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xBF0A2B44),
+                                Color(0xD90F3D5E),
+                                Color(0xF508243A),
+                            )
+                        )
                     )
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                // Brand Mark Row
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Surface(
+                        modifier = Modifier.size(38.dp),
+                        shape = RoundedCornerShape(11.dp),
+                        color = Color.White.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, GoldContainerLight.copy(alpha = 0.45f)),
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                            contentDescription = "StayEase Logo",
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(2.dp),
+                        )
+                    }
+                    Text(
+                        text = "StayEase",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        letterSpacing = (-0.3).sp,
+                    )
+                }
+
+                // Dynamic Welcome Copy
+                AnimatedContent(
+                    targetState = isCreateAccount,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "heroTitle",
+                ) { creating ->
+                    Column(
+                        modifier = Modifier.padding(bottom = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = if (creating) "Create your account" else "Welcome back",
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            letterSpacing = (-0.4).sp,
+                        )
+                        Text(
+                            text = if (creating) {
+                                "Book boutique stays & earn rewards across Cambodia"
+                            } else {
+                                "Sign in to manage your trips and saved stays"
+                            },
+                            fontSize = 13.sp,
+                            color = Color.White.copy(alpha = 0.84f),
+                        )
+                    }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(22.dp))
-
-        // Credentials Card
-        ElevatedCard(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.elevatedCardColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-            ),
-            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp),
+        // 2. Clean Overlapping Auth Sheet
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset(y = (-24).dp)
+                .padding(horizontal = 16.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, Color(0xFFE6ECF2)),
+            shadowElevation = 4.dp,
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
+                    .padding(horizontal = 20.dp, vertical = 22.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                // Smooth Pill Mode Switcher
+                AuthModeSwitcher(
+                    isCreateAccount = isCreateAccount,
+                    onModeSelected = { create ->
+                        isCreateAccount = create
+                        clearErrors()
+                    },
+                )
+
+                Spacer(modifier = Modifier.height(2.dp))
+
+                // Full Name (Sign Up only)
                 AnimatedVisibility(visible = isCreateAccount) {
                     OutlinedTextField(
                         value = fullName,
                         onValueChange = {
                             fullName = it
-                            onClearError()
+                            clearErrors()
                         },
                         label = { Text("Full Name") },
+                        placeholder = { Text("Sokha Chan", color = AuthTextSecondary.copy(alpha = 0.6f)) },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Default.Person,
+                                imageVector = Icons.Outlined.Person,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = AuthTextSecondary,
+                                modifier = Modifier.size(20.dp),
                             )
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = textFieldColors,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Text,
                             imeAction = ImeAction.Next,
@@ -278,22 +370,26 @@ fun SignInScreenContent(
                     )
                 }
 
+                // Email Address
                 OutlinedTextField(
                     value = email,
                     onValueChange = {
                         email = it
-                        onClearError()
+                        clearErrors()
                     },
                     label = { Text("Email Address") },
+                    placeholder = { Text("you@example.com", color = AuthTextSecondary.copy(alpha = 0.6f)) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.Email,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = AuthTextSecondary,
+                            modifier = Modifier.size(20.dp),
                         )
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = textFieldColors,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Email,
                         imeAction = ImeAction.Next,
@@ -304,18 +400,26 @@ fun SignInScreenContent(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
+                // Password
                 OutlinedTextField(
                     value = password,
                     onValueChange = {
                         password = it
-                        onClearError()
+                        clearErrors()
                     },
                     label = { Text("Password") },
+                    placeholder = {
+                        Text(
+                            if (isCreateAccount) "At least 6 characters" else "Enter your password",
+                            color = AuthTextSecondary.copy(alpha = 0.6f),
+                        )
+                    },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Default.Lock,
+                            imageVector = Icons.Outlined.Lock,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = AuthTextSecondary,
+                            modifier = Modifier.size(20.dp),
                         )
                     },
                     trailingIcon = if (password.isNotEmpty()) {
@@ -327,12 +431,9 @@ fun SignInScreenContent(
                                     } else {
                                         Icons.Default.Visibility
                                     },
-                                    contentDescription = if (passwordVisible) {
-                                        "Hide password"
-                                    } else {
-                                        "Show password"
-                                    },
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                                    tint = AuthTextSecondary,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
                         }
@@ -345,27 +446,122 @@ fun SignInScreenContent(
                         PasswordVisualTransformation()
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = textFieldColors,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Done,
+                        imeAction = if (isCreateAccount) ImeAction.Next else ImeAction.Done,
                     ),
                     keyboardActions = KeyboardActions(
+                        onNext = { focusManager.moveFocus(FocusDirection.Down) },
                         onDone = { submitAction() },
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                if (!authError.isNullOrBlank()) {
-                    Text(
-                        text = authError,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                // Confirm Password (Sign Up only)
+                AnimatedVisibility(visible = isCreateAccount) {
+                    OutlinedTextField(
+                        value = confirmPassword,
+                        onValueChange = {
+                            confirmPassword = it
+                            clearErrors()
+                        },
+                        label = { Text("Confirm Password") },
+                        placeholder = { Text("Re-enter password", color = AuthTextSecondary.copy(alpha = 0.6f)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Lock,
+                                contentDescription = null,
+                                tint = AuthTextSecondary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        },
+                        trailingIcon = if (confirmPassword.isNotEmpty()) {
+                            {
+                                IconButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
+                                    Icon(
+                                        imageVector = if (confirmPasswordVisible) {
+                                            Icons.Default.VisibilityOff
+                                        } else {
+                                            Icons.Default.Visibility
+                                        },
+                                        contentDescription = if (confirmPasswordVisible) "Hide password" else "Show password",
+                                        tint = AuthTextSecondary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                        visualTransformation = if (confirmPasswordVisible) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = textFieldColors,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = { submitAction() },
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
 
-                Spacer(modifier = Modifier.height(2.dp))
+                // Forgot Password (Sign In only)
+                if (!isCreateAccount) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        Text(
+                            text = "Forgot password?",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = NavyPrimaryLight,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { showForgotPasswordDialog = true }
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                        )
+                    }
+                }
 
+                // Inline Error Banner
+                AnimatedVisibility(visible = !displayedError.isNullOrBlank()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = CancelledRedBg,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ErrorOutline,
+                                contentDescription = null,
+                                tint = CancelledRed,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = displayedError.orEmpty(),
+                                fontSize = 13.sp,
+                                color = CancelledRed,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+
+                // Primary CTA Button
                 Button(
                     onClick = submitAction,
                     modifier = Modifier
@@ -373,37 +569,39 @@ fun SignInScreenContent(
                         .height(52.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        containerColor = NavyPrimaryLight,
+                        contentColor = Color.White,
                     ),
                 ) {
                     Text(
                         text = if (isCreateAccount) "Create Account" else "Sign In",
-                        style = MaterialTheme.typography.titleMedium,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
 
+                // Divider
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     HorizontalDivider(
                         modifier = Modifier.weight(1f),
-                        color = MaterialTheme.colorScheme.outlineVariant,
+                        color = Color(0xFFE6ECF2),
                     )
                     Text(
-                        text = "or",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = "or continue with",
+                        fontSize = 12.sp,
+                        color = AuthTextSecondary,
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
                     HorizontalDivider(
                         modifier = Modifier.weight(1f),
-                        color = MaterialTheme.colorScheme.outlineVariant,
+                        color = Color(0xFFE6ECF2),
                     )
                 }
 
+                // Google Sign-In Button
                 OutlinedButton(
                     onClick = {
                         focusManager.clearFocus()
@@ -411,12 +609,12 @@ fun SignInScreenContent(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp),
+                        .height(50.dp),
                     shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    border = BorderStroke(1.dp, AuthFieldBorder),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = Color.White,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        contentColor = AuthTextPrimary,
                     ),
                 ) {
                     Image(
@@ -426,14 +624,232 @@ fun SignInScreenContent(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Sign in with Google",
-                        style = MaterialTheme.typography.titleSmall,
+                        text = "Continue with Google",
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
         }
 
+        // 3. Footer Mode Toggle + Quick Demo Access
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset(y = (-8).dp)
+                .padding(horizontal = 24.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                text = buildAnnotatedString {
+                    withStyle(SpanStyle(color = AuthTextSecondary)) {
+                        append(if (isCreateAccount) "Already have an account? " else "New to StayEase? ")
+                    }
+                    withStyle(SpanStyle(color = NavyPrimaryLight, fontWeight = FontWeight.Bold)) {
+                        append(if (isCreateAccount) "Sign In" else "Create Account")
+                    }
+                },
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable {
+                        isCreateAccount = !isCreateAccount
+                        clearErrors()
+                    }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+
+            // Quick Demo Pills
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "QUICK DEMO ACCESS",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AuthTextSecondary.copy(alpha = 0.8f),
+                    letterSpacing = 0.8.sp,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Surface(
+                        onClick = { onDemoSignIn(UserRole.TRAVELLER) },
+                        shape = CircleShape,
+                        color = NavyContainerLight.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, NavyContainerLight),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Person,
+                                contentDescription = null,
+                                tint = NavyPrimaryLight,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = "Traveller",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = NavyPrimaryLight,
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = { onDemoSignIn(UserRole.ADMIN) },
+                        shape = CircleShape,
+                        color = GoldContainerLight.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, GoldContainerLight),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AdminPanelSettings,
+                                contentDescription = null,
+                                tint = GoldTertiaryLight,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = "Admin",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF6B4608),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
+
+    if (showForgotPasswordDialog) {
+        var resetEmail by rememberSaveable { mutableStateOf(email) }
+        var sent by rememberSaveable { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { showForgotPasswordDialog = false },
+            containerColor = Color.White,
+            title = {
+                Text(
+                    text = if (sent) "Reset Link Sent" else "Reset Password",
+                    fontWeight = FontWeight.Bold,
+                    color = AuthTextPrimary,
+                )
+            },
+            text = {
+                if (sent) {
+                    Text(
+                        text = "If an account exists for $resetEmail, you'll receive password reset instructions shortly.",
+                        fontSize = 14.sp,
+                        color = AuthTextSecondary,
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "Enter your email address and we'll send you a reset link.",
+                            fontSize = 14.sp,
+                            color = AuthTextSecondary,
+                        )
+                        OutlinedTextField(
+                            value = resetEmail,
+                            onValueChange = { resetEmail = it },
+                            label = { Text("Email Address") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = textFieldColors,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            },
+            dismissButton = if (!sent) {
+                {
+                    TextButton(onClick = { showForgotPasswordDialog = false }) {
+                        Text("Cancel", color = AuthTextSecondary)
+                    }
+                }
+            } else {
+                null
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (sent) {
+                            showForgotPasswordDialog = false
+                        } else if (resetEmail.isNotBlank()) {
+                            sent = true
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = NavyPrimaryLight),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Text(if (sent) "Done" else "Send Link", color = Color.White)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun AuthModeSwitcher(
+    isCreateAccount: Boolean,
+    onModeSelected: (Boolean) -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = AuthPillBg,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            listOf(false to "Sign In", true to "Sign Up").forEach { (mode, label) ->
+                val selected = isCreateAccount == mode
+                val bgColor by animateColorAsState(
+                    targetValue = if (selected) Color.White else Color.Transparent,
+                    label = "authTabBg",
+                )
+                val textColor by animateColorAsState(
+                    targetValue = if (selected) NavyPrimaryLight else AuthTextSecondary,
+                    label = "authTabText",
+                )
+
+                Surface(
+                    onClick = { onModeSelected(mode) },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(11.dp),
+                    color = bgColor,
+                    shadowElevation = if (selected) 2.dp else 0.dp,
+                ) {
+                    Box(
+                        modifier = Modifier.padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 14.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = textColor,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

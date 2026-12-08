@@ -57,7 +57,7 @@ import com.example.stayease.ui.components.StayTypeBadge
 import com.example.stayease.ui.theme.ConfirmedGreen
 import com.example.stayease.ui.theme.ConfirmedGreenBg
 import com.example.stayease.ui.theme.StayEaseTheme
-import com.example.stayease.ui.theme.StayGreen
+import com.example.stayease.ui.theme.StayNavy
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -87,7 +87,7 @@ fun BookingConfirmScreen(
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = StayGreen,
+                    containerColor = StayNavy,
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White,
                 ),
@@ -181,6 +181,7 @@ private fun ReviewContent(
             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 ListingPhoto(
                     photoResId = listing.photoUrls.firstOrNull() ?: 0,
+                    photoUri = listing.customPhotoUris.firstOrNull(),
                     title = listing.title,
                     stayType = listing.type,
                     modifier = Modifier.size(84.dp).clip(RoundedCornerShape(12.dp)),

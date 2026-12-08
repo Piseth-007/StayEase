@@ -26,6 +26,10 @@ class MockStayEaseRepository : StayEaseRepository {
         name = "Sokha Chan",
         email = "traveller@stayease.kh",
         role = UserRole.TRAVELLER,
+        phone = "+855 12 345 678",
+        city = "Phnom Penh, Cambodia",
+        memberSince = "2025",
+        bio = "Weekend explorer discovering boutique stays across Cambodia.",
     )
 
     private val demoAdmin = User(
@@ -33,6 +37,10 @@ class MockStayEaseRepository : StayEaseRepository {
         name = "Sal (StayEase Admin)",
         email = "admin@stayease.kh",
         role = UserRole.ADMIN,
+        phone = "+855 10 888 999",
+        city = "Siem Reap, Cambodia",
+        memberSince = "2024",
+        bio = "StayEase hospitality partner & inventory manager.",
     )
 
     private val registeredUsers = mutableListOf(
@@ -108,9 +116,37 @@ class MockStayEaseRepository : StayEaseRepository {
     }
 
     override suspend fun signInDemo(role: UserRole): User {
-        val user = if (role == UserRole.ADMIN) demoAdmin else demoTraveller
+        val targetEmail = if (role == UserRole.ADMIN) demoAdmin.email else demoTraveller.email
+        val user = registeredUsers.firstOrNull { it.first.email == targetEmail }?.first
+            ?: if (role == UserRole.ADMIN) demoAdmin else demoTraveller
         _currentUser.value = user
         return user
+    }
+
+    override suspend fun updateUserProfile(
+        name: String,
+        phone: String,
+        city: String,
+        bio: String,
+    ): Result<User> {
+        val current = _currentUser.value
+            ?: return Result.failure(IllegalStateException("Please sign in to update your profile."))
+        val cleanName = name.trim()
+        if (cleanName.isBlank()) {
+            return Result.failure(IllegalArgumentException("Display name cannot be empty."))
+        }
+        val updated = current.copy(
+            name = cleanName,
+            phone = phone.trim(),
+            city = city.trim().ifBlank { "Phnom Penh, Cambodia" },
+            bio = bio.trim(),
+        )
+        val idx = registeredUsers.indexOfFirst { it.first.id == current.id }
+        if (idx >= 0) {
+            registeredUsers[idx] = updated to registeredUsers[idx].second
+        }
+        _currentUser.value = updated
+        return Result.success(updated)
     }
 
     override fun signOut() {
@@ -189,6 +225,7 @@ class MockStayEaseRepository : StayEaseRepository {
             listingTitle = listing.title,
             listingCity = listing.city,
             listingPhotoUrl = listing.photoUrls.firstOrNull() ?: 0,
+            listingPhotoUri = listing.customPhotoUris.firstOrNull(),
             listingType = listing.type,
             userId = user.id,
             guestName = user.name,

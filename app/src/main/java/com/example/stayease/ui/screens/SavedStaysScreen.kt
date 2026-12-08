@@ -33,7 +33,7 @@ import com.example.stayease.model.Listing
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.ListingCardItem
 import com.example.stayease.ui.components.StayEaseScreenHeader
-import com.example.stayease.ui.theme.TealPrimaryLight
+import com.example.stayease.ui.theme.NavyPrimaryLight
 
 @Composable
 fun SavedStaysScreen(
@@ -46,7 +46,7 @@ fun SavedStaysScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = Color(0xFFF6F9F8),
+        containerColor = Color(0xFFF6F8FB),
         topBar = {
             StayEaseScreenHeader(
                 title = "Saved Stays",
@@ -90,7 +90,7 @@ fun SavedStaysScreen(
                     Button(
                         onClick = onExploreClick,
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = TealPrimaryLight),
+                        colors = ButtonDefaults.buttonColors(containerColor = NavyPrimaryLight),
                     ) {
                         Text(
                             text = "Explore Stays",

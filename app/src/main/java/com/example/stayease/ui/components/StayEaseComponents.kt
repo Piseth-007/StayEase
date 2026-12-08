@@ -81,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import coil.compose.AsyncImage
 import com.example.stayease.R
 import com.example.stayease.model.Booking
 import com.example.stayease.model.BookingStatus
@@ -90,10 +91,14 @@ import com.example.stayease.ui.theme.CancelledRed
 import com.example.stayease.ui.theme.CancelledRedBg
 import com.example.stayease.ui.theme.ConfirmedGreen
 import com.example.stayease.ui.theme.ConfirmedGreenBg
+import com.example.stayease.ui.theme.NavyContainerLight
+import com.example.stayease.ui.theme.NavyGradientEnd
+import com.example.stayease.ui.theme.NavyGradientMid
+import com.example.stayease.ui.theme.NavyGradientStart
+import com.example.stayease.ui.theme.NavyPrimaryLight
+import com.example.stayease.ui.theme.OnNavyContainerLight
 import com.example.stayease.ui.theme.StarGold
-import com.example.stayease.ui.theme.StayGreen
-import com.example.stayease.ui.theme.TealContainerLight
-import com.example.stayease.ui.theme.TealPrimaryLight
+import com.example.stayease.ui.theme.StayNavy
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -109,7 +114,7 @@ fun StayEaseTopHeader(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = StayGreen,
+        color = StayNavy,
     ) {
         Row(
             modifier = Modifier
@@ -144,7 +149,7 @@ fun StayEaseTopHeader(
                             Badge(
                                 containerColor = CancelledRed,
                                 contentColor = Color.White,
-                                modifier = Modifier.border(1.5.dp, StayGreen, CircleShape),
+                                modifier = Modifier.border(1.5.dp, StayNavy, CircleShape),
                             ) {
                                 Text(
                                     text = activeTripsCount.toString(),
@@ -202,7 +207,7 @@ fun StayEaseScreenHeader(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = StayGreen,
+        color = StayNavy,
     ) {
         Row(
             modifier = Modifier
@@ -281,11 +286,11 @@ fun SearchHeaderCard(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
                             .background(
-                                if (isSelected) TealContainerLight else Color.Transparent
+                                if (isSelected) NavyContainerLight else Color.Transparent
                             )
                             .border(
                                 width = 1.dp,
-                                color = if (isSelected) TealPrimaryLight else Color(0xFFCCCCCC),
+                                color = if (isSelected) NavyPrimaryLight else Color(0xFFCCCCCC),
                                 shape = RoundedCornerShape(10.dp),
                             )
                             .clickable { onCitySelected(city) }
@@ -295,7 +300,7 @@ fun SearchHeaderCard(
                             text = city,
                             fontSize = 13.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) Color(0xFF052E27) else Color(0xFF333333),
+                            color = if (isSelected) OnNavyContainerLight else Color(0xFF333333),
                         )
                     }
                 }
@@ -321,7 +326,7 @@ fun SearchHeaderCard(
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     unfocusedBorderColor = Color(0xFFCCCCCC),
-                    focusedBorderColor = TealPrimaryLight,
+                    focusedBorderColor = NavyPrimaryLight,
                     focusedContainerColor = Color.White,
                     unfocusedContainerColor = Color.White,
                 ),
@@ -355,7 +360,7 @@ fun SearchHeaderCard(
                         Icon(
                             imageVector = Icons.Default.CalendarToday,
                             contentDescription = "Check in",
-                            tint = TealPrimaryLight,
+                            tint = NavyPrimaryLight,
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -388,7 +393,7 @@ fun SearchHeaderCard(
                         Icon(
                             imageVector = Icons.Default.CalendarToday,
                             contentDescription = "Check out",
-                            tint = TealPrimaryLight,
+                            tint = NavyPrimaryLight,
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -415,7 +420,7 @@ fun SearchHeaderCard(
                     Icon(
                         imageVector = Icons.Default.People,
                         contentDescription = "Guests",
-                        tint = TealPrimaryLight,
+                        tint = NavyPrimaryLight,
                         modifier = Modifier.size(20.dp),
                     )
                     Text(
@@ -486,7 +491,7 @@ fun ListingCardItem(
     isSaved: Boolean = false,
     onToggleSave: (() -> Unit)? = null,
 ) {
-    val photoResId = listing.photoUrls.firstOrNull() ?: 0
+    val primaryPhoto = listing.primaryPhoto
 
     Card(
         modifier = modifier
@@ -504,15 +509,13 @@ fun ListingCardItem(
                     .fillMaxWidth()
                     .height(180.dp),
             ) {
-                Image(
-                    painter = painterResource(
-                        if (photoResId != 0) photoResId else R.drawable.stay_lobby_reception
-                    ),
+                AsyncImage(
+                    model = primaryPhoto ?: R.drawable.stay_lobby_reception,
                     contentDescription = listing.title,
                     modifier = Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
                 )
-                if (photoResId != 0) {
+                if (primaryPhoto != null) {
                     // Dark dimming overlay for contrast
                     Box(
                         modifier = Modifier
@@ -529,7 +532,7 @@ fun ListingCardItem(
                 }
 
                 // Center icon and stay name artwork when no photo is available
-                if (listing.photoUrls.isEmpty()) {
+                if (primaryPhoto == null) {
                     Column(
                         modifier = Modifier.align(Alignment.Center),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -555,7 +558,7 @@ fun ListingCardItem(
                     modifier = Modifier
                         .padding(12.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFE0F2F1))
+                        .background(NavyContainerLight)
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                         .align(Alignment.TopStart),
                 ) {
@@ -563,7 +566,7 @@ fun ListingCardItem(
                         text = listing.type.label,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF004D40),
+                        color = OnNavyContainerLight,
                     )
                 }
 
@@ -662,7 +665,7 @@ fun ListingCardItem(
                             text = "$${listing.pricePerNightUsd}",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TealPrimaryLight,
+                            color = NavyPrimaryLight,
                         )
                         Text(
                             text = " / night",
@@ -719,7 +722,7 @@ fun BookingCardItem(
                     text = "Ref: ${booking.referenceCode}",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = TealPrimaryLight,
+                    color = NavyPrimaryLight,
                 )
 
                 val isConfirmed = booking.status == BookingStatus.CONFIRMED
@@ -750,14 +753,15 @@ fun BookingCardItem(
                         .clip(RoundedCornerShape(12.dp))
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(Color(0xFF148B79), Color(0xFF0F685A))
+                                colors = listOf(NavyGradientStart, NavyGradientEnd)
                             )
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (booking.listingPhotoUrl != 0) {
-                        Image(
-                            painter = painterResource(booking.listingPhotoUrl),
+                    val bookingPhoto = booking.primaryPhoto
+                    if (bookingPhoto != null) {
+                        AsyncImage(
+                            model = bookingPhoto,
                             contentDescription = booking.listingTitle,
                             modifier = Modifier.matchParentSize(),
                             contentScale = ContentScale.Crop,
@@ -834,7 +838,7 @@ fun BookingCardItem(
                         text = "$${booking.totalPriceUsd} USD",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TealPrimaryLight,
+                        color = NavyPrimaryLight,
                     )
                 }
 
@@ -946,7 +950,7 @@ fun FilterDialog(
                     onClick = onDismiss,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = TealPrimaryLight),
+                    colors = ButtonDefaults.buttonColors(containerColor = NavyPrimaryLight),
                 ) {
                     Text("Apply Filters", color = Color.White, fontWeight = FontWeight.Bold)
                 }
@@ -983,7 +987,7 @@ fun AppDatePickerDialog(
                     onDismiss()
                 }
             ) {
-                Text("Select", fontWeight = FontWeight.Bold, color = TealPrimaryLight)
+                Text("Select", fontWeight = FontWeight.Bold, color = NavyPrimaryLight)
             }
         },
         dismissButton = {
@@ -1040,6 +1044,7 @@ fun ListingPhoto(
     title: String,
     stayType: StayType,
     modifier: Modifier = Modifier,
+    photoUri: String? = null,
 ) {
 
     val fallbackContent: @Composable () -> Unit = {
@@ -1049,9 +1054,9 @@ fun ListingPhoto(
                 .background(
                     Brush.linearGradient(
                         colors = listOf(
-                            TealPrimaryLight,
-                            Color(0xFF1D8C7A),
-                            Color(0xFF2CA591),
+                            NavyGradientEnd,
+                            NavyGradientMid,
+                            NavyGradientStart,
                         )
                     )
                 ),
@@ -1081,11 +1086,12 @@ fun ListingPhoto(
         }
     }
 
-    if (photoResId == 0) {
+    val photoModel: Any? = photoUri?.takeIf { it.isNotBlank() } ?: photoResId.takeIf { it != 0 }
+    if (photoModel == null) {
         Box(modifier = modifier) { fallbackContent() }
     } else {
-        Image(
-            painter = painterResource(photoResId),
+        AsyncImage(
+            model = photoModel,
             contentDescription = title,
             contentScale = ContentScale.Crop,
             modifier = modifier,
@@ -1134,7 +1140,7 @@ fun StayEaseFloatingBottomBar(
         shape = CircleShape,
         color = Color.White.copy(alpha = 0.95f),
         shadowElevation = 10.dp,
-        border = BorderStroke(1.dp, Color(0xFFE2E8E6)),
+        border = BorderStroke(1.dp, Color(0xFFDCE5EE)),
     ) {
         Row(
             modifier = Modifier
@@ -1146,11 +1152,11 @@ fun StayEaseFloatingBottomBar(
             items.forEach { (tab, label, icon) ->
                 val isSelected = tab == selectedTab
                 val pillColor = animateColorAsState(
-                    targetValue = if (isSelected) Color(0xFFE9F0EE) else Color.Transparent,
+                    targetValue = if (isSelected) Color(0xFFE6EFF8) else Color.Transparent,
                     label = "tabPillColor",
                 ).value
                 val contentColor = animateColorAsState(
-                    targetValue = if (isSelected) TealPrimaryLight else Color(0xFF1A1A1A),
+                    targetValue = if (isSelected) NavyPrimaryLight else Color(0xFF1A1A1A),
                     label = "tabContentColor",
                 ).value
 

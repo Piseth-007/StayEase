@@ -10,14 +10,14 @@
         android:fillColor="#FFFFFF"
         android:pathData="M54,23 C39.6,23 28,34.6 28,49 C28,64.8 54,85 54,85 C54,85 80,64.8 80,49 C80,34.6 68.4,23 54,23 Z" />
 
-    <!-- Deep Teal Homestay Roofline + Chimney Cutout -->
+    <!-- Ocean Navy Homestay Roofline + Chimney Cutout -->
     <path
-        android:fillColor="#0F685A"
+        android:fillColor="#0F3D5E"
         android:pathData="M54,32 L35,47.5 L39.5,51 L54,39.2 L68.5,51 L73,47.5 L66,41.8 L66,35 L61,35 L61,37.7 Z" />
 
-    <!-- Warm Golden Arched Doorway (#F2B857) Framed in Deep Teal -->
+    <!-- Warm Golden Arched Doorway (#F2B857) Framed in Ocean Navy -->
     <path
-        android:fillColor="#0F685A"
+        android:fillColor="#0F3D5E"
         android:pathData="M44,64 L44,51 C44,45.5 48.5,41 54,41 C59.5,41 64,45.5 64,51 L64,64 Z" />
 
     <path

@@ -16,6 +16,12 @@ interface StayEaseRepository {
     suspend fun signIn(email: String, password: String): Result<User>
     suspend fun registerTraveller(name: String, email: String, password: String): Result<User>
     suspend fun signInDemo(role: UserRole): User
+    suspend fun updateUserProfile(
+        name: String,
+        phone: String,
+        city: String,
+        bio: String,
+    ): Result<User>
     fun signOut()
 
     fun getListingById(id: String): Listing?

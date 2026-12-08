@@ -34,7 +34,7 @@ fun StayEaseNavigation(
     modifier: Modifier = Modifier,
     viewModel: StayEaseViewModel = viewModel(),
 ) {
-    val backStack = rememberNavBackStack(SignInKey)
+    val backStack = rememberNavBackStack(SearchHomeKey)
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
 
     fun popBack() {
@@ -187,6 +187,9 @@ fun StayEaseNavigation(
                             viewModel.signOut()
                             replaceRoot(SignInKey)
                         },
+                        onMyTripsClick = { switchTab(MyTripsKey) },
+                        onSavedStaysClick = { switchTab(SavedStaysKey) },
+                        onExploreClick = { switchTab(SearchHomeKey) },
                     )
                 }
 
