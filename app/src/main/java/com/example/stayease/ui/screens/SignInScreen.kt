@@ -79,8 +79,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.stayease.R
-import com.example.stayease.data.MockStayEaseRepository
 import com.example.stayease.data.StayEaseRepository
+import com.example.stayease.data.StayEaseRepositoryProvider
 import com.example.stayease.model.User
 import com.example.stayease.model.UserRole
 import com.example.stayease.ui.components.StayEaseLogoMark
@@ -110,7 +110,7 @@ private val AuthPillBg = SurfaceVariantLight
 fun SignInScreen(
     modifier: Modifier = Modifier,
     onSignedIn: (User) -> Unit = {},
-    repository: StayEaseRepository = MockStayEaseRepository.shared,
+    repository: StayEaseRepository = StayEaseRepositoryProvider.repository,
 ) {
     var authError by rememberSaveable { mutableStateOf<String?>(null) }
     val coroutineScope = rememberCoroutineScope()
@@ -145,15 +145,22 @@ fun SignInScreen(
         onDemoSignIn = { role ->
             coroutineScope.launch {
                 authError = null
-                val user = repository.signInDemo(role)
-                onSignedIn(user)
+                runCatching { repository.signInDemo(role) }
+                    .onSuccess { user -> onSignedIn(user) }
+                    .onFailure { error -> authError = error.message ?: "Demo sign-in unavailable." }
             }
         },
         onGoogleSignIn = {
             coroutineScope.launch {
                 authError = null
-                val user = repository.signInDemo(UserRole.TRAVELLER)
-                onSignedIn(user)
+                runCatching { repository.signInDemo(UserRole.TRAVELLER) }
+                    .onSuccess { user -> onSignedIn(user) }
+                    .onFailure { error -> authError = error.message ?: "Google sign-in unavailable." }
+            }
+        },
+        onSendPasswordReset = { resetEmail ->
+            coroutineScope.launch {
+                repository.sendPasswordResetEmail(resetEmail)
             }
         },
         modifier = modifier,
@@ -169,6 +176,7 @@ fun SignInScreenContent(
     onDemoSignIn: (UserRole) -> Unit,
     modifier: Modifier = Modifier,
     onGoogleSignIn: () -> Unit = {},
+    onSendPasswordReset: (String) -> Unit = {},
 ) {
     var isCreateAccount by rememberSaveable { mutableStateOf(false) }
     var fullName by rememberSaveable { mutableStateOf("") }
@@ -778,6 +786,7 @@ fun SignInScreenContent(
                         if (sent) {
                             showForgotPasswordDialog = false
                         } else if (resetEmail.isNotBlank()) {
+                            onSendPasswordReset(resetEmail.trim())
                             sent = true
                         }
                     },

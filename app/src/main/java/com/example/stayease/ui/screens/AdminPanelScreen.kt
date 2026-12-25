@@ -5,10 +5,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +21,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,9 +42,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -60,6 +68,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -83,8 +92,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -101,6 +112,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.stayease.R
+import com.example.stayease.model.Booking
 import com.example.stayease.model.BookingStatus
 import com.example.stayease.model.Listing
 import com.example.stayease.model.StayType
@@ -111,10 +123,15 @@ import com.example.stayease.ui.components.StayEaseWordmark
 import com.example.stayease.ui.theme.BackgroundLight
 import com.example.stayease.ui.theme.CancelledRed
 import com.example.stayease.ui.theme.CancelledRedBg
+import com.example.stayease.ui.theme.ConfirmedGreen
+import com.example.stayease.ui.theme.ConfirmedGreenBg
 import com.example.stayease.ui.theme.CoralContainerLight
+import com.example.stayease.ui.theme.DividerIvory
 import com.example.stayease.ui.theme.InkPrimary
 import com.example.stayease.ui.theme.InkSecondary
 import com.example.stayease.ui.theme.NavyContainerLight
+import com.example.stayease.ui.theme.NavyGradientEnd
+import com.example.stayease.ui.theme.NavyGradientStart
 import com.example.stayease.ui.theme.NavyPrimaryLight
 import com.example.stayease.ui.theme.OnCoralContainerLight
 import com.example.stayease.ui.theme.OnNavyContainerLight
@@ -122,11 +139,16 @@ import com.example.stayease.ui.theme.OnNavyPrimaryLight
 import com.example.stayease.ui.theme.OnSlateContainerLight
 import com.example.stayease.ui.theme.OnSurfaceVariantLight
 import com.example.stayease.ui.theme.OutlineIvory
+import com.example.stayease.ui.theme.SlateSecondaryLight
 import com.example.stayease.ui.theme.StayCoral
+import com.example.stayease.ui.theme.StayCoralDeep
 import com.example.stayease.ui.theme.StayEaseTheme
 import com.example.stayease.ui.theme.StayNavy
 import com.example.stayease.ui.theme.SurfaceLight
 import com.example.stayease.ui.theme.SurfaceVariantLight
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -256,16 +278,20 @@ fun AdminPanelScreen(
                 AdminMetricCard(
                     value = "$availableCount/${listings.size}",
                     label = "Listings",
+                    onClick = { selectedTabIndex = 0 },
                     modifier = Modifier.weight(1f),
                 )
                 AdminMetricCard(
-                    value = "${confirmedBookings.size}",
+                    value = confirmedBookings.size.toString(),
                     label = "Confirmed",
+                    onClick = { selectedTabIndex = 1 },
                     modifier = Modifier.weight(1f),
                 )
                 AdminMetricCard(
-                    value = "$$totalRevenueUsd",
+                    value = formatUsd(totalRevenueUsd),
                     label = "Revenue",
+                    isHighlighted = selectedTabIndex == 2,
+                    onClick = { selectedTabIndex = 2 },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -278,7 +304,7 @@ fun AdminPanelScreen(
                 indicator = {
                     TabRowDefaults.PrimaryIndicator(
                         modifier = Modifier.tabIndicatorOffset(selectedTabIndex, matchContentSize = true),
-                        color = NavyPrimaryLight,
+                        color = if (selectedTabIndex == 2) StayCoral else NavyPrimaryLight,
                     )
                 },
                 divider = {
@@ -292,65 +318,89 @@ fun AdminPanelScreen(
                         Text(
                             text = "Listings (${listings.size})",
                             fontWeight = if (selectedTabIndex == 0) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
                         )
                     },
                     selectedContentColor = NavyPrimaryLight,
-                    unselectedContentColor = NavyPrimaryLight.copy(alpha = 0.85f),
+                    unselectedContentColor = NavyPrimaryLight.copy(alpha = 0.78f),
                 )
                 Tab(
                     selected = selectedTabIndex == 1,
                     onClick = { selectedTabIndex = 1 },
                     text = {
                         Text(
-                            text = "All Bookings (${bookings.size})",
+                            text = "Bookings (${bookings.size})",
                             fontWeight = if (selectedTabIndex == 1) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
                         )
                     },
                     selectedContentColor = NavyPrimaryLight,
-                    unselectedContentColor = NavyPrimaryLight.copy(alpha = 0.85f),
+                    unselectedContentColor = NavyPrimaryLight.copy(alpha = 0.78f),
+                )
+                Tab(
+                    selected = selectedTabIndex == 2,
+                    onClick = { selectedTabIndex = 2 },
+                    text = {
+                        Text(
+                            text = "Income",
+                            fontWeight = if (selectedTabIndex == 2) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    },
+                    selectedContentColor = StayCoralDeep,
+                    unselectedContentColor = NavyPrimaryLight.copy(alpha = 0.78f),
                 )
             }
 
-            if (selectedTabIndex == 0) {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 14.dp,
-                        bottom = 96.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    items(listings, key = { it.id }) { item ->
-                        AdminListingCard(
-                            listing = item,
-                            onToggleAvailability = { available ->
-                                viewModel.toggleListingAvailability(item.id, available)
-                            },
-                            onPreviewClick = {
-                                onPreviewListing(item)
-                            },
-                            onEditClick = {
-                                editingListing = item
-                                showListingDialog = true
-                            },
-                        )
+            when (selectedTabIndex) {
+                0 -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 14.dp,
+                            bottom = 96.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        items(listings, key = { it.id }) { item ->
+                            AdminListingCard(
+                                listing = item,
+                                onToggleAvailability = { available ->
+                                    viewModel.toggleListingAvailability(item.id, available)
+                                },
+                                onPreviewClick = {
+                                    onPreviewListing(item)
+                                },
+                                onEditClick = {
+                                    editingListing = item
+                                    showListingDialog = true
+                                },
+                            )
+                        }
                     }
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
-                ) {
-                    items(bookings, key = { it.id }) { booking ->
-                        BookingCardItem(
-                            booking = booking,
-                            onCancelClick = {
-                                viewModel.cancelBooking(booking.id)
-                            },
-                        )
+                1 -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+                    ) {
+                        items(bookings, key = { it.id }) { booking ->
+                            BookingCardItem(
+                                booking = booking,
+                                onCancelClick = {
+                                    viewModel.cancelBooking(booking.id)
+                                },
+                            )
+                        }
                     }
+                }
+                else -> {
+                    AdminIncomeAnalyticsContent(
+                        bookings = bookings,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
             }
         }
@@ -377,11 +427,15 @@ private fun AdminMetricCard(
     value: String,
     label: String,
     modifier: Modifier = Modifier,
+    isHighlighted: Boolean = false,
+    onClick: () -> Unit = {},
 ) {
     Surface(
+        onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
-        color = NavyContainerLight.copy(alpha = 0.55f),
+        color = if (isHighlighted) CoralContainerLight else NavyContainerLight.copy(alpha = 0.55f),
+        border = if (isHighlighted) BorderStroke(1.dp, StayCoral) else null,
     ) {
         Column(
             modifier = Modifier
@@ -393,7 +447,7 @@ private fun AdminMetricCard(
                 text = value,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold,
-                color = NavyPrimaryLight,
+                color = if (isHighlighted) OnCoralContainerLight else NavyPrimaryLight,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -401,8 +455,738 @@ private fun AdminMetricCard(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = OnSurfaceVariantLight,
+                color = if (isHighlighted) StayCoralDeep else OnSurfaceVariantLight,
             )
+        }
+    }
+}
+
+private data class MonthlyIncomePoint(
+    val yearMonth: YearMonth,
+    val shortLabel: String,
+    val fullLabel: String,
+    val revenueUsd: Int,
+    val confirmedCount: Int,
+    val cancelledCount: Int,
+    val nightsCount: Int,
+)
+
+private fun buildMonthlyIncomeSeries(
+    bookings: List<Booking>,
+    monthCount: Int,
+): List<MonthlyIncomePoint> {
+    val currentYm = YearMonth.now()
+    val latestBookingYm = bookings
+        .filter { it.status == BookingStatus.CONFIRMED }
+        .maxOfOrNull { YearMonth.from(it.checkInDate) }
+        ?: currentYm
+    val endYm = if (latestBookingYm.isAfter(currentYm)) latestBookingYm else currentYm
+    val shortFmt = DateTimeFormatter.ofPattern("MMM", Locale.US)
+    val fullFmt = DateTimeFormatter.ofPattern("MMM yyyy", Locale.US)
+
+    val byMonth = bookings.groupBy { YearMonth.from(it.checkInDate) }
+
+    return (monthCount - 1 downTo 0).map { offset ->
+        val ym = endYm.minusMonths(offset.toLong())
+        val monthBookings = byMonth[ym].orEmpty()
+        val confirmed = monthBookings.filter { it.status == BookingStatus.CONFIRMED }
+        val cancelled = monthBookings.count { it.status == BookingStatus.CANCELLED }
+        MonthlyIncomePoint(
+            yearMonth = ym,
+            shortLabel = ym.format(shortFmt),
+            fullLabel = ym.format(fullFmt),
+            revenueUsd = confirmed.sumOf { it.totalPriceUsd },
+            confirmedCount = confirmed.size,
+            cancelledCount = cancelled,
+            nightsCount = confirmed.sumOf { it.totalNights },
+        )
+    }
+}
+
+private fun formatUsd(amount: Int): String {
+    return String.format(Locale.US, "$%,d", amount)
+}
+
+@Composable
+private fun AdminIncomeAnalyticsContent(
+    bookings: List<Booking>,
+    modifier: Modifier = Modifier,
+) {
+    var selectedRangeMonths by remember { mutableIntStateOf(6) }
+    val monthlySeries = remember(bookings, selectedRangeMonths) {
+        buildMonthlyIncomeSeries(bookings, selectedRangeMonths)
+    }
+
+    var selectedMonthYm by remember(monthlySeries) {
+        val currentYm = YearMonth.now()
+        val defaultSelection = monthlySeries.firstOrNull { it.yearMonth == currentYm }?.yearMonth
+            ?: monthlySeries.lastOrNull { it.revenueUsd > 0 }?.yearMonth
+            ?: monthlySeries.lastOrNull()?.yearMonth
+        mutableStateOf(defaultSelection)
+    }
+
+    val selectedPoint = monthlySeries.firstOrNull { it.yearMonth == selectedMonthYm }
+        ?: monthlySeries.lastOrNull()
+    val selectedIndex = monthlySeries.indexOfFirst { it.yearMonth == selectedPoint?.yearMonth }
+    val prevPoint = if (selectedIndex > 0) monthlySeries[selectedIndex - 1] else null
+
+    val periodRevenue = monthlySeries.sumOf { it.revenueUsd }
+    val periodConfirmedBookings = monthlySeries.sumOf { it.confirmedCount }
+    val periodNights = monthlySeries.sumOf { it.nightsCount }
+    val avgMonthlyRevenue = if (monthlySeries.isNotEmpty()) periodRevenue / monthlySeries.size else 0
+    val bestMonth = monthlySeries.maxByOrNull { it.revenueUsd }
+    val avgBookingValue = if (periodConfirmedBookings > 0) periodRevenue / periodConfirmedBookings else 0
+
+    val momChangePercent: Int? = if (selectedPoint != null && prevPoint != null && prevPoint.revenueUsd > 0) {
+        (((selectedPoint.revenueUsd - prevPoint.revenueUsd).toDouble() / prevPoint.revenueUsd) * 100).toInt()
+    } else {
+        null
+    }
+
+    val confirmedInPeriod = remember(bookings, monthlySeries) {
+        val validMonths = monthlySeries.map { it.yearMonth }.toSet()
+        bookings.filter {
+            it.status == BookingStatus.CONFIRMED && YearMonth.from(it.checkInDate) in validMonths
+        }
+    }
+    val categoryBreakdown = remember(confirmedInPeriod) {
+        StayType.entries.map { type ->
+            val items = confirmedInPeriod.filter { it.listingType == type }
+            Triple(type, items.sumOf { it.totalPriceUsd }, items.size)
+        }.sortedByDescending { it.second }
+    }
+
+    LazyColumn(
+        modifier = modifier.background(BackgroundLight),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        // 1. Period Range Selector
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text(
+                        text = "Income Overview",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = InkPrimary,
+                    )
+                    val rangeText = if (monthlySeries.size >= 2) {
+                        "${monthlySeries.first().fullLabel} – ${monthlySeries.last().fullLabel}"
+                    } else {
+                        monthlySeries.firstOrNull()?.fullLabel.orEmpty()
+                    }
+                    Text(
+                        text = rangeText,
+                        fontSize = 12.sp,
+                        color = InkSecondary,
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = SurfaceVariantLight,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        listOf(6 to "6M", 12 to "12M").forEach { (months, label) ->
+                            val isSelected = selectedRangeMonths == months
+                            Surface(
+                                onClick = { selectedRangeMonths = months },
+                                shape = RoundedCornerShape(9.dp),
+                                color = if (isSelected) StayNavy else Color.Transparent,
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) Color.White else InkPrimary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Hero Income Summary Banner (Deep Harbor Navy)
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = StayNavy,
+                shadowElevation = 3.dp,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(NavyGradientStart, NavyGradientEnd)
+                            )
+                        )
+                        .padding(18.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "Total Confirmed Income (${selectedRangeMonths}M)",
+                                    fontSize = 12.sp,
+                                    color = Color.White.copy(alpha = 0.78f),
+                                )
+                                Text(
+                                    text = formatUsd(periodRevenue),
+                                    fontSize = 32.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    letterSpacing = (-0.8).sp,
+                                )
+                            }
+
+                            if (momChangePercent != null) {
+                                val isPositive = momChangePercent >= 0
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (isPositive) {
+                                        ConfirmedGreenBg
+                                    } else {
+                                        CancelledRedBg
+                                    },
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isPositive) {
+                                                Icons.AutoMirrored.Filled.TrendingUp
+                                            } else {
+                                                Icons.AutoMirrored.Filled.TrendingDown
+                                            },
+                                            contentDescription = null,
+                                            tint = if (isPositive) ConfirmedGreen else CancelledRed,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                        Text(
+                                            text = "${if (isPositive) "+" else ""}$momChangePercent% MoM",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isPositive) ConfirmedGreen else CancelledRed,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            IncomeHeroStat(
+                                label = "Avg / Month",
+                                value = "$$avgMonthlyRevenue",
+                                modifier = Modifier.weight(1f),
+                            )
+                            IncomeHeroStat(
+                                label = "Best Month",
+                                value = bestMonth?.takeIf { it.revenueUsd > 0 }?.let {
+                                    "${it.shortLabel} ($${it.revenueUsd})"
+                                } ?: "—",
+                                modifier = Modifier.weight(1.2f),
+                            )
+                            IncomeHeroStat(
+                                label = "Avg Booking",
+                                value = "$$avgBookingValue",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Interactive Monthly Income Bar Graph Card
+        item {
+            MonthlyIncomeBarChartCard(
+                series = monthlySeries,
+                selectedMonthYm = selectedPoint?.yearMonth,
+                onSelectMonth = { selectedMonthYm = it },
+                isScrollable = selectedRangeMonths > 6,
+            )
+        }
+
+        // 4. Income by Stay Category Card
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, OutlineIvory),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Income by Stay Type",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = InkPrimary,
+                        )
+                        Text(
+                            text = "$periodNights nights total",
+                            fontSize = 12.sp,
+                            color = InkSecondary,
+                        )
+                    }
+
+                    categoryBreakdown.forEach { (type, revenue, count) ->
+                        val share = if (periodRevenue > 0) {
+                            revenue.toFloat() / periodRevenue.toFloat()
+                        } else {
+                            0f
+                        }
+                        val pct = (share * 100).toInt()
+                        val barColor = when (type) {
+                            StayType.HOTEL -> StayNavy
+                            StayType.HOMESTAY -> StayCoral
+                            StayType.GUESTHOUSE -> SlateSecondaryLight
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(9.dp)
+                                            .clip(CircleShape)
+                                            .background(barColor)
+                                    )
+                                    Text(
+                                        text = "${type.label} ($count)",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = InkPrimary,
+                                    )
+                                }
+                                Text(
+                                    text = "$$revenue · $pct%",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = InkPrimary,
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { share.coerceIn(0f, 1f) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(7.dp)
+                                    .clip(RoundedCornerShape(999.dp)),
+                                color = barColor,
+                                trackColor = BackgroundLight,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Monthly Breakdown List Card
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, OutlineIvory),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 14.dp),
+                ) {
+                    Text(
+                        text = "Monthly Breakdown",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = InkPrimary,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    val reversed = monthlySeries.reversed()
+                    reversed.forEachIndexed { idx, point ->
+                        val isSelected = point.yearMonth == selectedPoint?.yearMonth
+                        val chronologicalIndex = monthlySeries.size - 1 - idx
+                        val previous = if (chronologicalIndex > 0) {
+                            monthlySeries[chronologicalIndex - 1]
+                        } else {
+                            null
+                        }
+                        val deltaPct = if (previous != null && previous.revenueUsd > 0) {
+                            (((point.revenueUsd - previous.revenueUsd).toDouble() / previous.revenueUsd) * 100).toInt()
+                        } else {
+                            null
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    if (isSelected) CoralContainerLight.copy(alpha = 0.55f) else Color.Transparent
+                                )
+                                .clickable { selectedMonthYm = point.yearMonth }
+                                .padding(horizontal = 16.dp, vertical = 11.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = point.fullLabel,
+                                    fontSize = 14.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                    color = if (isSelected) OnCoralContainerLight else InkPrimary,
+                                )
+                                Text(
+                                    text = "${point.confirmedCount} bookings · ${point.nightsCount} nights" +
+                                        if (point.cancelledCount > 0) " · ${point.cancelledCount} cancelled" else "",
+                                    fontSize = 12.sp,
+                                    color = InkSecondary,
+                                )
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                if (deltaPct != null) {
+                                    val up = deltaPct >= 0
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (up) ConfirmedGreenBg else CancelledRedBg,
+                                    ) {
+                                        Text(
+                                            text = "${if (up) "+" else ""}$deltaPct%",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (up) ConfirmedGreen else CancelledRed,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "$${point.revenueUsd}",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isSelected) StayCoralDeep else StayNavy,
+                                )
+                            }
+                        }
+
+                        if (idx < reversed.lastIndex) {
+                            HorizontalDivider(
+                                color = DividerIvory,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IncomeHeroStat(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            color = Color.White.copy(alpha = 0.72f),
+        )
+        Text(
+            text = value,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun MonthlyIncomeBarChartCard(
+    series: List<MonthlyIncomePoint>,
+    selectedMonthYm: YearMonth?,
+    onSelectMonth: (YearMonth) -> Unit,
+    isScrollable: Boolean,
+) {
+    val maxRevenue = (series.maxOfOrNull { it.revenueUsd } ?: 0).coerceAtLeast(100)
+    // Round Y-axis ceiling to a clean $50 increment
+    val yAxisMax = (((maxRevenue + 49) / 50) * 50).coerceAtLeast(100)
+    val selectedPoint = series.firstOrNull { it.yearMonth == selectedMonthYm } ?: series.lastOrNull()
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, OutlineIvory),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            // Card Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.BarChart,
+                        contentDescription = null,
+                        tint = StayCoral,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = "Monthly Income",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = InkPrimary,
+                    )
+                }
+
+                if (selectedPoint != null) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = CoralContainerLight,
+                    ) {
+                        Text(
+                            text = "${selectedPoint.fullLabel}: $${selectedPoint.revenueUsd}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = OnCoralContainerLight,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+
+            // Bar Chart Plot Area
+            val chartHeight = 168.dp
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                // Y-Axis Labels
+                Column(
+                    modifier = Modifier
+                        .height(chartHeight)
+                        .padding(end = 8.dp, top = 16.dp, bottom = 22.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.End,
+                ) {
+                    Text(text = "$$yAxisMax", fontSize = 10.sp, color = InkSecondary)
+                    Text(text = "$${yAxisMax / 2}", fontSize = 10.sp, color = InkSecondary)
+                    Text(text = "$0", fontSize = 10.sp, color = InkSecondary)
+                }
+
+                // Dashed Grid + Interactive Bars
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(chartHeight),
+                ) {
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = 20.dp, bottom = 24.dp),
+                    ) {
+                        val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
+                        listOf(0f, 0.5f, 1f).forEach { fraction ->
+                            val y = size.height * fraction
+                            drawLine(
+                                color = OutlineIvory,
+                                start = Offset(0f, y),
+                                end = Offset(size.width, y),
+                                strokeWidth = 1.dp.toPx(),
+                                pathEffect = if (fraction < 1f) dashEffect else null,
+                            )
+                        }
+                    }
+
+                    val barsRowModifier = if (isScrollable) {
+                        Modifier
+                            .fillMaxSize()
+                            .horizontalScroll(rememberScrollState())
+                    } else {
+                        Modifier.fillMaxSize()
+                    }
+
+                    Row(
+                        modifier = barsRowModifier,
+                        horizontalArrangement = if (isScrollable) {
+                            Arrangement.spacedBy(10.dp)
+                        } else {
+                            Arrangement.SpaceEvenly
+                        },
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        series.forEach { point ->
+                            val isSelected = point.yearMonth == selectedPoint?.yearMonth
+                            val targetFraction = (point.revenueUsd.toFloat() / yAxisMax.toFloat()).coerceIn(0f, 1f)
+                            val animatedFraction by animateFloatAsState(
+                                targetValue = targetFraction,
+                                animationSpec = tween(durationMillis = 450),
+                                label = "incomeBarHeight",
+                            )
+
+                            val colModifier = if (isScrollable) {
+                                Modifier
+                                    .width(42.dp)
+                                    .fillMaxHeight()
+                            } else {
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            }
+
+                            Column(
+                                modifier = colModifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onSelectMonth(point.yearMonth) },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Bottom,
+                            ) {
+                                Text(
+                                    text = if (point.revenueUsd > 0) "$${point.revenueUsd}" else "",
+                                    fontSize = 10.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) StayCoralDeep else InkSecondary,
+                                    maxLines = 1,
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth(),
+                                    contentAlignment = Alignment.BottomCenter,
+                                ) {
+                                    val barFraction = if (point.revenueUsd > 0) {
+                                        animatedFraction.coerceAtLeast(0.06f)
+                                    } else {
+                                        0.03f
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .width(if (isScrollable) 22.dp else 26.dp)
+                                            .fillMaxHeight(barFraction)
+                                            .clip(RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp))
+                                            .background(
+                                                when {
+                                                    isSelected -> StayCoral
+                                                    point.revenueUsd > 0 -> StayNavy
+                                                    else -> OutlineIvory
+                                                }
+                                            )
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = point.shortLabel,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) StayCoralDeep else InkSecondary,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Selected Month Detail Footer
+            if (selectedPoint != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = BackgroundLight,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "${selectedPoint.fullLabel} Summary",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = InkPrimary,
+                            )
+                            Text(
+                                text = "${selectedPoint.confirmedCount} confirmed · ${selectedPoint.nightsCount} nights" +
+                                    if (selectedPoint.cancelledCount > 0) {
+                                        " · ${selectedPoint.cancelledCount} cancelled"
+                                    } else {
+                                        ""
+                                    },
+                                fontSize = 11.sp,
+                                color = InkSecondary,
+                            )
+                        }
+                        Text(
+                            text = "$${selectedPoint.revenueUsd}",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = StayCoralDeep,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -1621,5 +2405,13 @@ private fun ListingEditorDialogPreview() {
             onDismiss = {},
             onSave = {},
         )
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true, name = "4. Admin - Income Analytics Tab")
+@Composable
+private fun AdminPanelIncomePreview() {
+    StayEaseTheme {
+        AdminPanelScreen(initialTabIndex = 2)
     }
 }

@@ -2,8 +2,11 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
-    // Uncomment when adding google-services.json for live Firebase:
-    // id("com.google.gms.google-services") version "4.4.2"
+}
+
+// Automatically activates Google Services once app/google-services.json is added
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 android {
@@ -76,12 +79,12 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.kotlinx.serialization.json)
 
-    // Uncomment when connecting live Firebase project (with google-services.json):
-    // implementation(platform("com.google.firebase:firebase-bom:33.10.0"))
-    // implementation("com.google.firebase:firebase-auth")
-    // implementation("com.google.firebase:firebase-firestore")
-    // implementation("com.google.firebase:firebase-storage")
-    // implementation("com.google.firebase:firebase-messaging")
+    // Firebase (Auth, Cloud Firestore, Cloud Storage)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.storage)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     // Local tests
     testImplementation(libs.junit)

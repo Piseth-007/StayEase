@@ -128,11 +128,20 @@ fun StayEaseNavigation(
                 }
 
                 entry<ListingDetailKey> { key ->
-                    val listing = viewModel.getListingById(key.listingId)
+                    val allListings by viewModel.allListings.collectAsStateWithLifecycle()
+                    val listing = allListings.firstOrNull { it.id == key.listingId }
+                        ?: viewModel.getListingById(key.listingId)
                     if (listing != null) {
                         ListingDetailScreen(
                             listing = listing,
                             onBackClick = { popBack() },
+                            onAddReview = { stars, comment ->
+                                viewModel.addReview(
+                                    listingId = listing.id,
+                                    rating = stars.toDouble(),
+                                    comment = comment,
+                                )
+                            },
                             onBookNowClick = {
                                 backStack.add(
                                     BookingConfirmKey(

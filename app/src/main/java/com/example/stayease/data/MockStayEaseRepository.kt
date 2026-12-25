@@ -57,6 +57,9 @@ class MockStayEaseRepository : StayEaseRepository {
     private val _bookings = MutableStateFlow(seedBookings())
     override val bookings: StateFlow<List<Booking>> = _bookings.asStateFlow()
 
+    private val _savedListingIds = MutableStateFlow<Set<String>>(emptySet())
+    override val savedListingIds: StateFlow<Set<String>> = _savedListingIds.asStateFlow()
+
     override suspend fun signIn(email: String, password: String): Result<User> {
         val cleanEmail = email.trim().lowercase()
         if (cleanEmail.isBlank() || password.isBlank()) {
@@ -121,6 +124,14 @@ class MockStayEaseRepository : StayEaseRepository {
             ?: if (role == UserRole.ADMIN) demoAdmin else demoTraveller
         _currentUser.value = user
         return user
+    }
+
+    override suspend fun sendPasswordResetEmail(email: String): Result<Unit> {
+        val cleanEmail = email.trim()
+        if (cleanEmail.isBlank() || !cleanEmail.contains("@")) {
+            return Result.failure(IllegalArgumentException("Please enter a valid email address."))
+        }
+        return Result.success(Unit)
     }
 
     override suspend fun updateUserProfile(
@@ -188,6 +199,49 @@ class MockStayEaseRepository : StayEaseRepository {
 
             matchesCityOrTitle && matchesGuests && matchesPrice && matchesType && matchesRating && matchesDates
         }.sortedByDescending { it.rating }
+    }
+
+    override suspend fun toggleSavedListing(listingId: String): Result<Unit> {
+        _savedListingIds.update { current ->
+            if (listingId in current) current - listingId else current + listingId
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun addReview(
+        listingId: String,
+        rating: Double,
+        comment: String,
+    ): Result<Review> {
+        val cleanComment = comment.trim()
+        if (cleanComment.isBlank()) {
+            return Result.failure(IllegalArgumentException("Please enter a review comment."))
+        }
+        val clampedRating = rating.coerceIn(1.0, 5.0)
+        val author = _currentUser.value?.name?.takeIf { it.isNotBlank() } ?: "Guest Traveller"
+        val review = Review(
+            id = "rev-${UUID.randomUUID().toString().take(8)}",
+            authorName = author,
+            rating = clampedRating,
+            comment = cleanComment,
+            dateLabel = LocalDate.now().format(DateTimeFormatter.ofPattern("MMM yyyy")),
+            verifiedStay = _currentUser.value != null,
+        )
+        _listings.update { list ->
+            list.map { listing ->
+                if (listing.id == listingId) {
+                    val updatedReviews = listOf(review) + listing.reviews
+                    val updatedAverage = updatedReviews.map { it.rating }.average()
+                    listing.copy(
+                        reviews = updatedReviews,
+                        rating = updatedAverage,
+                    )
+                } else {
+                    listing
+                }
+            }
+        }
+        return Result.success(review)
     }
 
     override suspend fun createInstantBooking(
@@ -279,6 +333,11 @@ class MockStayEaseRepository : StayEaseRepository {
             }
         }
         return Result.success(normalized)
+    }
+
+    override suspend fun deleteListing(listingId: String): Result<Unit> {
+        _listings.update { list -> list.filterNot { it.id == listingId } }
+        return Result.success(Unit)
     }
 
     override suspend fun toggleListingAvailability(listingId: String, available: Boolean) {
@@ -444,7 +503,14 @@ class MockStayEaseRepository : StayEaseRepository {
 
         private fun seedBookings(): List<Booking> {
             val today = LocalDate.now()
+            val labelFmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
+            fun monthStart(monthsAgo: Long, dayOfMonth: Int): LocalDate {
+                val ym = today.minusMonths(monthsAgo)
+                return ym.withDayOfMonth(dayOfMonth.coerceAtMost(ym.lengthOfMonth()))
+            }
+
             return listOf(
+                // Upcoming confirmed bookings (current / next month)
                 Booking(
                     id = "booking-seed-1",
                     referenceCode = "SE-8824KP",
@@ -463,7 +529,7 @@ class MockStayEaseRepository : StayEaseRepository {
                     totalNights = 3,
                     totalPriceUsd = 78,
                     status = BookingStatus.CONFIRMED,
-                    createdAtLabel = today.minusDays(1).format(DateTimeFormatter.ofPattern("dd MMM yyyy")),
+                    createdAtLabel = today.minusDays(1).format(labelFmt),
                 ),
                 Booking(
                     id = "booking-seed-2",
@@ -483,7 +549,213 @@ class MockStayEaseRepository : StayEaseRepository {
                     totalNights = 2,
                     totalPriceUsd = 116,
                     status = BookingStatus.CONFIRMED,
-                    createdAtLabel = today.format(DateTimeFormatter.ofPattern("dd MMM yyyy")),
+                    createdAtLabel = today.format(labelFmt),
+                ),
+                // This month completed booking (past dates so upcoming search stays open)
+                Booking(
+                    id = "booking-seed-3",
+                    referenceCode = "SE-5120SR",
+                    listingId = "stay-sr-2",
+                    listingTitle = "Royal Heritage Resort & Spa",
+                    listingCity = "Siem Reap",
+                    listingPhotoUrl = R.drawable.stay_suite_romantic,
+                    listingType = StayType.HOTEL,
+                    userId = "user-traveller-3",
+                    guestName = "Claire Martin",
+                    guestEmail = "claire.m@travel.eu",
+                    checkInDate = today.minusDays(6),
+                    checkOutDate = today.minusDays(3),
+                    guestsCount = 2,
+                    pricePerNightUsd = 92,
+                    totalNights = 3,
+                    totalPriceUsd = 276,
+                    status = BookingStatus.CONFIRMED,
+                    createdAtLabel = today.minusDays(9).format(labelFmt),
+                ),
+                // 1 month ago
+                Booking(
+                    id = "booking-seed-4",
+                    referenceCode = "SE-7301PP",
+                    listingId = "stay-pp-1",
+                    listingTitle = "Mekong Breeze Boutique Hotel",
+                    listingCity = "Phnom Penh",
+                    listingPhotoUrl = R.drawable.stay_rooftop_pool,
+                    listingType = StayType.HOTEL,
+                    userId = "user-traveller-4",
+                    guestName = "Lucas Tan",
+                    guestEmail = "lucas.t@mail.sg",
+                    checkInDate = monthStart(1, 8),
+                    checkOutDate = monthStart(1, 12),
+                    guestsCount = 2,
+                    pricePerNightUsd = 58,
+                    totalNights = 4,
+                    totalPriceUsd = 232,
+                    status = BookingStatus.CONFIRMED,
+                    createdAtLabel = monthStart(1, 5).format(labelFmt),
+                ),
+                Booking(
+                    id = "booking-seed-5",
+                    referenceCode = "SE-7309KP",
+                    listingId = "stay-kp-1",
+                    listingTitle = "Kampot Riverfront Guesthouse",
+                    listingCity = "Kampot",
+                    listingPhotoUrl = R.drawable.stay_room_balcony,
+                    listingType = StayType.GUESTHOUSE,
+                    userId = "user-traveller-5",
+                    guestName = "Nary Sok",
+                    guestEmail = "nary.sok@gmail.com",
+                    checkInDate = monthStart(1, 17),
+                    checkOutDate = monthStart(1, 20),
+                    guestsCount = 3,
+                    pricePerNightUsd = 34,
+                    totalNights = 3,
+                    totalPriceUsd = 102,
+                    status = BookingStatus.CONFIRMED,
+                    createdAtLabel = monthStart(1, 14).format(labelFmt),
+                ),
+                // 2 months ago
+                Booking(
+                    id = "booking-seed-6",
+                    referenceCode = "SE-6421SR",
+                    listingId = "stay-sr-2",
+                    listingTitle = "Royal Heritage Resort & Spa",
+                    listingCity = "Siem Reap",
+                    listingPhotoUrl = R.drawable.stay_suite_romantic,
+                    listingType = StayType.HOTEL,
+                    userId = "user-traveller-6",
+                    guestName = "Rithy Heng",
+                    guestEmail = "rithy.h@khmail.com",
+                    checkInDate = monthStart(2, 6),
+                    checkOutDate = monthStart(2, 9),
+                    guestsCount = 2,
+                    pricePerNightUsd = 92,
+                    totalNights = 3,
+                    totalPriceUsd = 276,
+                    status = BookingStatus.CONFIRMED,
+                    createdAtLabel = monthStart(2, 3).format(labelFmt),
+                ),
+                Booking(
+                    id = "booking-seed-7",
+                    referenceCode = "SE-6455KEP",
+                    listingId = "stay-kep-1",
+                    listingTitle = "Kep Sea Breeze Homestay",
+                    listingCity = "Kep",
+                    listingPhotoUrl = R.drawable.stay_pool_loungers,
+                    listingType = StayType.HOMESTAY,
+                    userId = "user-traveller-7",
+                    guestName = "Malis Prak",
+                    guestEmail = "malis.p@gmail.com",
+                    checkInDate = monthStart(2, 18),
+                    checkOutDate = monthStart(2, 22),
+                    guestsCount = 4,
+                    pricePerNightUsd = 29,
+                    totalNights = 4,
+                    totalPriceUsd = 116,
+                    status = BookingStatus.CONFIRMED,
+                    createdAtLabel = monthStart(2, 15).format(labelFmt),
+                ),
+                // 3 months ago
+                Booking(
+                    id = "booking-seed-8",
+                    referenceCode = "SE-5902PP",
+                    listingId = "stay-pp-2",
+                    listingTitle = "BKK1 Courtyard Guesthouse",
+                    listingCity = "Phnom Penh",
+                    listingPhotoUrl = R.drawable.stay_room_city_view,
+                    listingType = StayType.GUESTHOUSE,
+                    userId = "user-traveller-8",
+                    guestName = "Sophea Lim",
+                    guestEmail = "sophea.l@mail.com",
+                    checkInDate = monthStart(3, 10),
+                    checkOutDate = monthStart(3, 15),
+                    guestsCount = 2,
+                    pricePerNightUsd = 32,
+                    totalNights = 5,
+                    totalPriceUsd = 160,
+                    status = BookingStatus.CONFIRMED,
+                    createdAtLabel = monthStart(3, 7).format(labelFmt),
+                ),
+                Booking(
+                    id = "booking-seed-9",
+                    referenceCode = "SE-5918SR",
+                    listingId = "stay-sr-1",
+                    listingTitle = "Angkor Lotus Garden Homestay",
+                    listingCity = "Siem Reap",
+                    listingPhotoUrl = R.drawable.stay_room_wood_headboard,
+                    listingType = StayType.HOMESTAY,
+                    userId = "user-traveller-9",
+                    guestName = "Kenji Sato",
+                    guestEmail = "kenji.s@jp-mail.jp",
+                    checkInDate = monthStart(3, 21),
+                    checkOutDate = monthStart(3, 24),
+                    guestsCount = 2,
+                    pricePerNightUsd = 26,
+                    totalNights = 3,
+                    totalPriceUsd = 78,
+                    status = BookingStatus.CANCELLED,
+                    createdAtLabel = monthStart(3, 18).format(labelFmt),
+                ),
+                // 4 months ago
+                Booking(
+                    id = "booking-seed-10",
+                    referenceCode = "SE-4820SR",
+                    listingId = "stay-sr-2",
+                    listingTitle = "Royal Heritage Resort & Spa",
+                    listingCity = "Siem Reap",
+                    listingPhotoUrl = R.drawable.stay_suite_romantic,
+                    listingType = StayType.HOTEL,
+                    userId = "user-traveller-10",
+                    guestName = "Hannah Brooks",
+                    guestEmail = "hannah.b@ukmail.co.uk",
+                    checkInDate = monthStart(4, 12),
+                    checkOutDate = monthStart(4, 15),
+                    guestsCount = 3,
+                    pricePerNightUsd = 92,
+                    totalNights = 3,
+                    totalPriceUsd = 276,
+                    status = BookingStatus.CONFIRMED,
+                    createdAtLabel = monthStart(4, 9).format(labelFmt),
+                ),
+                // 5 months ago
+                Booking(
+                    id = "booking-seed-11",
+                    referenceCode = "SE-3910PP",
+                    listingId = "stay-pp-1",
+                    listingTitle = "Mekong Breeze Boutique Hotel",
+                    listingCity = "Phnom Penh",
+                    listingPhotoUrl = R.drawable.stay_rooftop_pool,
+                    listingType = StayType.HOTEL,
+                    userId = "user-traveller-11",
+                    guestName = "Dara Pich",
+                    guestEmail = "dara.p@gmail.com",
+                    checkInDate = monthStart(5, 9),
+                    checkOutDate = monthStart(5, 12),
+                    guestsCount = 2,
+                    pricePerNightUsd = 58,
+                    totalNights = 3,
+                    totalPriceUsd = 174,
+                    status = BookingStatus.CONFIRMED,
+                    createdAtLabel = monthStart(5, 6).format(labelFmt),
+                ),
+                Booking(
+                    id = "booking-seed-12",
+                    referenceCode = "SE-3944KP",
+                    listingId = "stay-kp-1",
+                    listingTitle = "Kampot Riverfront Guesthouse",
+                    listingCity = "Kampot",
+                    listingPhotoUrl = R.drawable.stay_room_balcony,
+                    listingType = StayType.GUESTHOUSE,
+                    userId = "user-traveller-12",
+                    guestName = "Elena Rossi",
+                    guestEmail = "elena.r@travel.it",
+                    checkInDate = monthStart(5, 20),
+                    checkOutDate = monthStart(5, 22),
+                    guestsCount = 2,
+                    pricePerNightUsd = 34,
+                    totalNights = 2,
+                    totalPriceUsd = 68,
+                    status = BookingStatus.CONFIRMED,
+                    createdAtLabel = monthStart(5, 17).format(labelFmt),
                 ),
             )
         }

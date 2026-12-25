@@ -2,6 +2,7 @@ package com.example.stayease.data
 
 import com.example.stayease.model.Booking
 import com.example.stayease.model.Listing
+import com.example.stayease.model.Review
 import com.example.stayease.model.SearchFilters
 import com.example.stayease.model.User
 import com.example.stayease.model.UserRole
@@ -12,10 +13,12 @@ interface StayEaseRepository {
     val currentUser: StateFlow<User?>
     val listings: StateFlow<List<Listing>>
     val bookings: StateFlow<List<Booking>>
+    val savedListingIds: StateFlow<Set<String>>
 
     suspend fun signIn(email: String, password: String): Result<User>
     suspend fun registerTraveller(name: String, email: String, password: String): Result<User>
     suspend fun signInDemo(role: UserRole): User
+    suspend fun sendPasswordResetEmail(email: String): Result<Unit>
     suspend fun updateUserProfile(
         name: String,
         phone: String,
@@ -33,6 +36,14 @@ interface StayEaseRepository {
 
     fun searchAvailableListings(filters: SearchFilters): List<Listing>
 
+    suspend fun toggleSavedListing(listingId: String): Result<Unit>
+
+    suspend fun addReview(
+        listingId: String,
+        rating: Double,
+        comment: String,
+    ): Result<Review>
+
     suspend fun createInstantBooking(
         listingId: String,
         checkIn: LocalDate,
@@ -43,5 +54,6 @@ interface StayEaseRepository {
     suspend fun cancelBooking(bookingId: String): Result<Unit>
 
     suspend fun saveListing(listing: Listing): Result<Listing>
+    suspend fun deleteListing(listingId: String): Result<Unit>
     suspend fun toggleListingAvailability(listingId: String, available: Boolean)
 }

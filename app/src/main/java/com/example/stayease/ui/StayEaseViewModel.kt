@@ -2,10 +2,11 @@ package com.example.stayease.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.stayease.data.MockStayEaseRepository
 import com.example.stayease.data.StayEaseRepository
+import com.example.stayease.data.StayEaseRepositoryProvider
 import com.example.stayease.model.Booking
 import com.example.stayease.model.Listing
+import com.example.stayease.model.Review
 import com.example.stayease.model.SearchFilters
 import com.example.stayease.model.StayType
 import com.example.stayease.model.User
@@ -20,12 +21,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class StayEaseViewModel(
-    val repository: StayEaseRepository = MockStayEaseRepository.shared
+    val repository: StayEaseRepository = StayEaseRepositoryProvider.repository
 ) : ViewModel() {
 
     val currentUser: StateFlow<User?> = repository.currentUser
     val allListings: StateFlow<List<Listing>> = repository.listings
     val allBookings: StateFlow<List<Booking>> = repository.bookings
+    val savedListingIds: StateFlow<Set<String>> = repository.savedListingIds
 
     val bookings: StateFlow<List<Booking>> = combine(
         repository.bookings,
@@ -63,9 +65,6 @@ class StayEaseViewModel(
     private val _maxPriceUsd = MutableStateFlow(300)
     val maxPriceUsd: StateFlow<Int> = _maxPriceUsd.asStateFlow()
 
-    private val _savedListingIds = MutableStateFlow<Set<String>>(emptySet())
-    val savedListingIds: StateFlow<Set<String>> = _savedListingIds.asStateFlow()
-
     private val _preferredCurrency = MutableStateFlow("USD ($)")
     val preferredCurrency: StateFlow<String> = _preferredCurrency.asStateFlow()
 
@@ -80,7 +79,7 @@ class StayEaseViewModel(
 
     val savedListings: StateFlow<List<Listing>> = combine(
         repository.listings,
-        _savedListingIds,
+        repository.savedListingIds,
     ) { all, savedIds ->
         all.filter { it.id in savedIds }
     }.stateIn(
@@ -182,11 +181,24 @@ class StayEaseViewModel(
     }
 
     fun toggleSavedListing(listingId: String) {
-        val current = _savedListingIds.value
-        _savedListingIds.value = if (listingId in current) {
-            current - listingId
-        } else {
-            current + listingId
+        viewModelScope.launch {
+            repository.toggleSavedListing(listingId)
+        }
+    }
+
+    fun addReview(
+        listingId: String,
+        rating: Double,
+        comment: String,
+        onResult: (Result<Review>) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            val result = repository.addReview(
+                listingId = listingId,
+                rating = rating,
+                comment = comment,
+            )
+            onResult(result)
         }
     }
 
@@ -227,6 +239,13 @@ class StayEaseViewModel(
     fun saveListing(listing: Listing, onResult: (Result<Listing>) -> Unit = {}) {
         viewModelScope.launch {
             val result = repository.saveListing(listing)
+            onResult(result)
+        }
+    }
+
+    fun deleteListing(listingId: String, onResult: (Result<Unit>) -> Unit = {}) {
+        viewModelScope.launch {
+            val result = repository.deleteListing(listingId)
             onResult(result)
         }
     }

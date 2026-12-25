@@ -88,6 +88,7 @@ fun ListingDetailScreen(
     listing: Listing,
     modifier: Modifier = Modifier,
     onBackClick: () -> Unit = {},
+    onAddReview: ((stars: Int, comment: String) -> Unit)? = null,
     onBookNowClick: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -555,15 +556,19 @@ fun ListingDetailScreen(
             listingTitle = listing.title,
             onDismiss = { showWriteReviewDialog = false },
             onSubmit = { stars, comment ->
-                val newReview = Review(
-                    id = "rev-local-${System.currentTimeMillis()}",
-                    authorName = "You",
-                    rating = stars.toDouble(),
-                    comment = comment.trim(),
-                    dateLabel = "Just now",
-                    verifiedStay = true,
-                )
-                userAddedReviews = listOf(newReview) + userAddedReviews
+                if (onAddReview != null) {
+                    onAddReview(stars, comment)
+                } else {
+                    val newReview = Review(
+                        id = "rev-local-${System.currentTimeMillis()}",
+                        authorName = "You",
+                        rating = stars.toDouble(),
+                        comment = comment.trim(),
+                        dateLabel = "Just now",
+                        verifiedStay = true,
+                    )
+                    userAddedReviews = listOf(newReview) + userAddedReviews
+                }
                 showWriteReviewDialog = false
             },
         )
