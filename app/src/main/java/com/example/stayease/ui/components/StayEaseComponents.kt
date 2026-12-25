@@ -76,8 +76,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -91,18 +96,80 @@ import com.example.stayease.ui.theme.CancelledRed
 import com.example.stayease.ui.theme.CancelledRedBg
 import com.example.stayease.ui.theme.ConfirmedGreen
 import com.example.stayease.ui.theme.ConfirmedGreenBg
+import com.example.stayease.ui.theme.CoralContainerLight
+import com.example.stayease.ui.theme.DividerIvory
+import com.example.stayease.ui.theme.InkPrimary
+import com.example.stayease.ui.theme.InkSecondary
 import com.example.stayease.ui.theme.NavyContainerLight
 import com.example.stayease.ui.theme.NavyGradientEnd
 import com.example.stayease.ui.theme.NavyGradientMid
 import com.example.stayease.ui.theme.NavyGradientStart
 import com.example.stayease.ui.theme.NavyPrimaryLight
 import com.example.stayease.ui.theme.OnNavyContainerLight
+import com.example.stayease.ui.theme.OutlineIvory
 import com.example.stayease.ui.theme.StarGold
+import com.example.stayease.ui.theme.StayCoral
+import com.example.stayease.ui.theme.StayCoralDeep
 import com.example.stayease.ui.theme.StayNavy
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+
+@Composable
+fun StayEaseLogoMark(
+    modifier: Modifier = Modifier,
+    size: Dp = 38.dp,
+    showLightBorder: Boolean = true,
+) {
+    Surface(
+        modifier = modifier.size(size),
+        shape = RoundedCornerShape((size.value * 0.24f).dp),
+        color = StayNavy,
+        border = if (showLightBorder) {
+            BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+        } else {
+            null
+        },
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.ic_stayease_logo),
+            contentDescription = "Stayease Logo",
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+@Composable
+fun StayEaseWordmark(
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = 22.sp,
+    onDarkSurface: Boolean = true,
+) {
+    Text(
+        text = buildAnnotatedString {
+            withStyle(
+                SpanStyle(
+                    color = if (onDarkSurface) Color.White else StayNavy,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            ) {
+                append("Stay")
+            }
+            withStyle(
+                SpanStyle(
+                    color = StayCoral,
+                    fontWeight = FontWeight.Medium,
+                )
+            ) {
+                append("ease")
+            }
+        },
+        fontSize = fontSize,
+        letterSpacing = (-0.4).sp,
+        modifier = modifier,
+    )
+}
 
 @Composable
 fun StayEaseTopHeader(
@@ -124,18 +191,19 @@ fun StayEaseTopHeader(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
-                Text(
-                    text = "StayEase",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
-                Text(
-                    text = "Hello, $userName",
-                    fontSize = 14.sp,
-                    color = Color.White.copy(alpha = 0.85f),
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                StayEaseLogoMark(size = 40.dp)
+                Column {
+                    StayEaseWordmark(fontSize = 23.sp, onDarkSurface = true)
+                    Text(
+                        text = "Hello, $userName",
+                        fontSize = 13.sp,
+                        color = Color.White.copy(alpha = 0.8f),
+                    )
+                }
             }
 
             Row(
@@ -147,7 +215,7 @@ fun StayEaseTopHeader(
                     badge = {
                         if (activeTripsCount > 0) {
                             Badge(
-                                containerColor = CancelledRed,
+                                containerColor = StayCoral,
                                 contentColor = Color.White,
                                 modifier = Modifier.border(1.5.dp, StayNavy, CircleShape),
                             ) {
@@ -290,7 +358,7 @@ fun SearchHeaderCard(
                             )
                             .border(
                                 width = 1.dp,
-                                color = if (isSelected) NavyPrimaryLight else Color(0xFFCCCCCC),
+                                color = if (isSelected) NavyPrimaryLight else OutlineIvory,
                                 shape = RoundedCornerShape(10.dp),
                             )
                             .clickable { onCitySelected(city) }
@@ -300,7 +368,7 @@ fun SearchHeaderCard(
                             text = city,
                             fontSize = 13.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) OnNavyContainerLight else Color(0xFF333333),
+                            color = if (isSelected) OnNavyContainerLight else InkPrimary,
                         )
                     }
                 }
@@ -312,7 +380,7 @@ fun SearchHeaderCard(
                 placeholder = {
                     Text(
                         "Search city or property (e.g. Siem Reap)",
-                        color = Color.Gray,
+                        color = InkSecondary,
                         fontSize = 14.sp,
                     )
                 },
@@ -320,12 +388,12 @@ fun SearchHeaderCard(
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = "Search Icon",
-                        tint = Color.DarkGray,
+                        tint = InkSecondary,
                     )
                 },
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedBorderColor = Color(0xFFCCCCCC),
+                    unfocusedBorderColor = OutlineIvory,
                     focusedBorderColor = NavyPrimaryLight,
                     focusedContainerColor = Color.White,
                     unfocusedContainerColor = Color.White,
@@ -348,9 +416,9 @@ fun SearchHeaderCard(
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = Color.White,
-                        contentColor = Color.Black,
+                        contentColor = InkPrimary,
                     ),
-                    border = BorderStroke(1.dp, Color(0xFFCCCCCC)),
+                    border = BorderStroke(1.dp, OutlineIvory),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -360,7 +428,7 @@ fun SearchHeaderCard(
                         Icon(
                             imageVector = Icons.Default.CalendarToday,
                             contentDescription = "Check in",
-                            tint = NavyPrimaryLight,
+                            tint = StayCoral,
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -381,9 +449,9 @@ fun SearchHeaderCard(
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = Color.White,
-                        contentColor = Color.Black,
+                        contentColor = InkPrimary,
                     ),
-                    border = BorderStroke(1.dp, Color(0xFFCCCCCC)),
+                    border = BorderStroke(1.dp, OutlineIvory),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -393,7 +461,7 @@ fun SearchHeaderCard(
                         Icon(
                             imageVector = Icons.Default.CalendarToday,
                             contentDescription = "Check out",
-                            tint = NavyPrimaryLight,
+                            tint = StayCoral,
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -427,7 +495,7 @@ fun SearchHeaderCard(
                         text = "$guestsCount Guests",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.Black,
+                        color = InkPrimary,
                     )
 
                     Spacer(modifier = Modifier.width(4.dp))
@@ -439,7 +507,7 @@ fun SearchHeaderCard(
                         Icon(
                             imageVector = Icons.Default.Remove,
                             contentDescription = "Decrease",
-                            tint = Color.Black,
+                            tint = InkPrimary,
                         )
                     }
 
@@ -450,7 +518,7 @@ fun SearchHeaderCard(
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = "Increase",
-                            tint = Color.Black,
+                            tint = InkPrimary,
                         )
                     }
                 }
@@ -461,14 +529,14 @@ fun SearchHeaderCard(
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = Color.White,
-                        contentColor = Color.Black,
+                        contentColor = InkPrimary,
                     ),
-                    border = BorderStroke(1.dp, Color(0xFFCCCCCC)),
+                    border = BorderStroke(1.dp, OutlineIvory),
                 ) {
                     Icon(
                         imageVector = Icons.Default.Tune,
                         contentDescription = "Filter",
-                        tint = Color.DarkGray,
+                        tint = StayNavy,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -586,7 +654,7 @@ fun ListingCardItem(
                             Icon(
                                 imageVector = if (isSaved) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                                 contentDescription = if (isSaved) "Remove from saved" else "Save stay",
-                                tint = if (isSaved) CancelledRed else Color(0xFF222222),
+                                tint = if (isSaved) StayCoral else InkPrimary,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -611,7 +679,7 @@ fun ListingCardItem(
                         text = listing.title,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF111111),
+                        color = InkPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
@@ -631,7 +699,7 @@ fun ListingCardItem(
                             text = String.format("%.1f", listing.rating),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.Black,
+                            color = InkPrimary,
                         )
                     }
                 }
@@ -641,14 +709,14 @@ fun ListingCardItem(
                     Icon(
                         imageVector = Icons.Default.LocationOn,
                         contentDescription = "Location",
-                        tint = Color.Gray,
+                        tint = InkSecondary,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "${listing.city} · Up to ${listing.maxGuests} guests",
                         fontSize = 13.sp,
-                        color = Color(0xFF666666),
+                        color = InkSecondary,
                     )
                 }
 
@@ -815,12 +883,12 @@ fun BookingCardItem(
                         text = "${booking.checkInDate.format(dateDisplayFormatter)} → ${booking.checkOutDate.format(dateDisplayFormatter)}",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF222222),
+                        color = InkPrimary,
                     )
                 }
             }
 
-            HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 1.dp)
+            HorizontalDivider(color = DividerIvory, thickness = 1.dp)
 
             // 3. Footer Row (Total Price & Cancel Button)
             Row(
@@ -832,7 +900,7 @@ fun BookingCardItem(
                     Text(
                         text = "Total (${booking.totalNights} nights)",
                         fontSize = 11.sp,
-                        color = Color.Gray,
+                        color = InkSecondary,
                     )
                     Text(
                         text = "$${booking.totalPriceUsd} USD",
@@ -850,7 +918,7 @@ fun BookingCardItem(
                             containerColor = Color.White,
                             contentColor = CancelledRed,
                         ),
-                        border = BorderStroke(1.dp, Color(0xFFD32F2F)),
+                        border = BorderStroke(1.dp, CancelledRed.copy(alpha = 0.65f)),
                     ) {
                         Text(
                             text = "Cancel Booking",
@@ -1138,9 +1206,9 @@ fun StayEaseFloatingBottomBar(
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         shape = CircleShape,
-        color = Color.White.copy(alpha = 0.95f),
+        color = Color.White.copy(alpha = 0.96f),
         shadowElevation = 10.dp,
-        border = BorderStroke(1.dp, Color(0xFFDCE5EE)),
+        border = BorderStroke(1.dp, OutlineIvory),
     ) {
         Row(
             modifier = Modifier
@@ -1152,12 +1220,16 @@ fun StayEaseFloatingBottomBar(
             items.forEach { (tab, label, icon) ->
                 val isSelected = tab == selectedTab
                 val pillColor = animateColorAsState(
-                    targetValue = if (isSelected) Color(0xFFE6EFF8) else Color.Transparent,
+                    targetValue = if (isSelected) CoralContainerLight else Color.Transparent,
                     label = "tabPillColor",
                 ).value
-                val contentColor = animateColorAsState(
-                    targetValue = if (isSelected) NavyPrimaryLight else Color(0xFF1A1A1A),
-                    label = "tabContentColor",
+                val iconColor = animateColorAsState(
+                    targetValue = if (isSelected) StayCoralDeep else InkPrimary,
+                    label = "tabIconColor",
+                ).value
+                val labelColor = animateColorAsState(
+                    targetValue = if (isSelected) StayNavy else InkPrimary,
+                    label = "tabLabelColor",
                 ).value
 
                 Box(
@@ -1176,15 +1248,15 @@ fun StayEaseFloatingBottomBar(
                         Icon(
                             imageVector = icon,
                             contentDescription = label,
-                            tint = contentColor,
+                            tint = iconColor,
                             modifier = Modifier.size(24.dp),
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = label,
                             fontSize = 11.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = contentColor,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = labelColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

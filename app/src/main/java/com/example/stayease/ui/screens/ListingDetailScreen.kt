@@ -19,12 +19,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.AirportShuttle
+import androidx.compose.material.icons.filled.Balcony
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Desk
 import androidx.compose.material.icons.filled.FreeBreakfast
+import androidx.compose.material.icons.filled.LocalParking
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Pool
 import androidx.compose.material.icons.filled.RateReview
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Wifi
@@ -57,15 +64,19 @@ import com.example.stayease.model.Review
 import com.example.stayease.ui.theme.BackgroundLight
 import com.example.stayease.ui.theme.ConfirmedGreen
 import com.example.stayease.ui.theme.ConfirmedGreenBg
-import com.example.stayease.ui.theme.GoldContainerLight
-import com.example.stayease.ui.theme.GoldTertiaryLight
+import com.example.stayease.ui.theme.CoralContainerLight
+import com.example.stayease.ui.theme.InkPrimary
+import com.example.stayease.ui.theme.InkSecondary
 import com.example.stayease.ui.theme.NavyContainerLight
 import com.example.stayease.ui.theme.NavyGradientStart
+import com.example.stayease.ui.theme.OnCoralContainerLight
 import com.example.stayease.ui.theme.OnNavyContainerLight
+import com.example.stayease.ui.theme.OutlineIvory
 import com.example.stayease.ui.theme.StarGold
+import com.example.stayease.ui.theme.StayCoral
 import com.example.stayease.ui.theme.StayEaseTheme
 import com.example.stayease.ui.theme.StayNavy
-import com.example.stayease.ui.theme.SurfaceVariantLight
+import com.example.stayease.ui.theme.SurfaceLight
 import java.util.Locale
 import kotlinx.coroutines.launch
 
@@ -123,7 +134,8 @@ fun ListingDetailScreen(
         bottomBar = {
             Surface(
                 shadowElevation = 12.dp,
-                color = SurfaceVariantLight
+                color = SurfaceLight,
+                border = BorderStroke(1.dp, OutlineIvory),
             ) {
                 Row(
                     modifier = Modifier
@@ -144,24 +156,25 @@ fun ListingDetailScreen(
                             Text(
                                 text = " / night",
                                 fontSize = 15.sp,
-                                color = Color.DarkGray
+                                color = InkSecondary
                             )
                         }
                         Text(
                             text = "Instant confirmation · No waiting",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = StayNavy
+                            color = ConfirmedGreen
                         )
                     }
 
                     Button(
                         onClick = onBookNowClick,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = StayNavy
+                            containerColor = StayCoral,
+                            contentColor = Color.White,
                         ),
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.height(58.dp)
+                        modifier = Modifier.height(56.dp)
                     ) {
                         Text(
                             "Book Now",
@@ -286,7 +299,7 @@ fun ListingDetailScreen(
                                 .align(Alignment.BottomCenter)
                                 .padding(bottom = 14.dp)
                                 .clip(CircleShape)
-                                .background(Color(0x9908243A))
+                                .background(Color(0x9914324A))
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -303,7 +316,7 @@ fun ListingDetailScreen(
                                         .width(dotWidth)
                                         .clip(CircleShape)
                                         .background(
-                                            if (isSelected) Color.White else Color.White.copy(alpha = 0.45f)
+                                            if (isSelected) StayCoral else Color.White.copy(alpha = 0.55f)
                                         )
                                         .clickable {
                                             coroutineScope.launch {
@@ -320,7 +333,7 @@ fun ListingDetailScreen(
                                 .align(Alignment.BottomEnd)
                                 .padding(end = 14.dp, bottom = 12.dp),
                             shape = RoundedCornerShape(999.dp),
-                            color = Color(0xAA08243A),
+                            color = Color(0xB314324A),
                         ) {
                             Text(
                                 text = "${pagerState.currentPage + 1} / ${photos.size}",
@@ -501,7 +514,7 @@ fun ListingDetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFE6ECF2)),
+                    border = BorderStroke(1.dp, OutlineIvory),
                 ) {
                     Row(
                         modifier = Modifier.padding(14.dp),
@@ -519,12 +532,12 @@ fun ListingDetailScreen(
                                 text = "Cancellation Policy",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF0F172A),
+                                color = InkPrimary,
                             )
                             Text(
                                 text = listing.cancellationPolicy,
                                 fontSize = 13.sp,
-                                color = Color(0xFF64748B),
+                                color = InkSecondary,
                                 lineHeight = 19.sp,
                             )
                         }
@@ -567,14 +580,14 @@ private fun ListingLocationSection(
             text = "Location",
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF0F172A),
+            color = InkPrimary,
         )
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             color = Color.White,
-            border = BorderStroke(1.dp, Color(0xFFE6ECF2)),
+            border = BorderStroke(1.dp, OutlineIvory),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 // Stylized Coastal Map Preview Banner
@@ -585,9 +598,9 @@ private fun ListingLocationSection(
                         .background(
                             Brush.linearGradient(
                                 colors = listOf(
-                                    Color(0xFFDCEBFA),
-                                    Color(0xFFE8F1F8),
-                                    Color(0xFFD6E8F8),
+                                    Color(0xFFE2EBF2),
+                                    Color(0xFFF0EBE1),
+                                    Color(0xFFE2EBF2),
                                 )
                             )
                         ),
@@ -647,7 +660,7 @@ private fun ListingLocationSection(
                             .align(Alignment.BottomEnd)
                             .padding(10.dp),
                         shape = RoundedCornerShape(8.dp),
-                        color = Color(0xB308243A),
+                        color = Color(0xB314324A),
                     ) {
                         Text(
                             text = String.format(
@@ -680,12 +693,12 @@ private fun ListingLocationSection(
                             text = listing.address,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF0F172A),
+                            color = InkPrimary,
                         )
                         Text(
                             text = "${listing.city}, Cambodia",
                             fontSize = 12.sp,
-                            color = Color(0xFF64748B),
+                            color = InkSecondary,
                         )
                     }
 
@@ -738,7 +751,7 @@ private fun ListingReviewsSection(
                 text = "Reviews & Rating",
                 fontSize = 19.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF0F172A),
+                color = InkPrimary,
             )
             Surface(
                 onClick = onWriteReviewClick,
@@ -771,7 +784,7 @@ private fun ListingReviewsSection(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             color = Color.White,
-            border = BorderStroke(1.dp, Color(0xFFE6ECF2)),
+            border = BorderStroke(1.dp, OutlineIvory),
         ) {
             Row(
                 modifier = Modifier
@@ -807,7 +820,7 @@ private fun ListingReviewsSection(
                     Text(
                         text = if (reviews.size == 1) "1 review" else "${reviews.size} reviews",
                         fontSize = 12.sp,
-                        color = Color(0xFF64748B),
+                        color = InkSecondary,
                     )
                 }
 
@@ -815,7 +828,7 @@ private fun ListingReviewsSection(
                     modifier = Modifier
                         .width(1.dp)
                         .height(68.dp)
-                        .background(Color(0xFFE6ECF2))
+                        .background(OutlineIvory)
                 )
 
                 Column(
@@ -835,12 +848,12 @@ private fun ListingReviewsSection(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 color = Color.White,
-                border = BorderStroke(1.dp, Color(0xFFE6ECF2)),
+                border = BorderStroke(1.dp, OutlineIvory),
             ) {
                 Text(
                     text = "No guest reviews yet. Be the first to share your experience!",
                     fontSize = 13.sp,
-                    color = Color(0xFF64748B),
+                    color = InkSecondary,
                     modifier = Modifier.padding(16.dp),
                 )
             }
@@ -853,10 +866,7 @@ private fun ListingReviewsSection(
 }
 
 @Composable
-private fun RatingCategoryBar(
-    label: String,
-    progress: Float,
-) {
+private fun RatingCategoryBar(label: String, progress: Float) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -865,7 +875,7 @@ private fun RatingCategoryBar(
         Text(
             text = label,
             fontSize = 12.sp,
-            color = Color(0xFF475569),
+            color = InkSecondary,
             modifier = Modifier.width(68.dp),
         )
         LinearProgressIndicator(
@@ -874,8 +884,8 @@ private fun RatingCategoryBar(
                 .weight(1f)
                 .height(6.dp)
                 .clip(RoundedCornerShape(999.dp)),
-            color = GoldTertiaryLight,
-            trackColor = GoldContainerLight.copy(alpha = 0.6f),
+            color = StayCoral,
+            trackColor = CoralContainerLight,
         )
     }
 }
@@ -894,7 +904,7 @@ private fun ReviewItemCard(review: Review) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
         color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFE6ECF2)),
+        border = BorderStroke(1.dp, OutlineIvory),
     ) {
         Column(
             modifier = Modifier
@@ -934,7 +944,7 @@ private fun ReviewItemCard(review: Review) {
                                 text = review.authorName,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF0F172A),
+                                color = InkPrimary,
                             )
                             if (review.verifiedStay) {
                                 Surface(
@@ -954,14 +964,14 @@ private fun ReviewItemCard(review: Review) {
                         Text(
                             text = review.dateLabel,
                             fontSize = 11.sp,
-                            color = Color(0xFF64748B),
+                            color = InkSecondary,
                         )
                     }
                 }
 
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = GoldContainerLight.copy(alpha = 0.6f),
+                    color = CoralContainerLight,
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
@@ -971,14 +981,14 @@ private fun ReviewItemCard(review: Review) {
                         Icon(
                             imageVector = Icons.Default.Star,
                             contentDescription = null,
-                            tint = StarGold,
+                            tint = StayCoral,
                             modifier = Modifier.size(13.dp),
                         )
                         Text(
                             text = String.format(Locale.US, "%.1f", review.rating),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF5C3B00),
+                            color = OnCoralContainerLight,
                         )
                     }
                 }
@@ -988,7 +998,7 @@ private fun ReviewItemCard(review: Review) {
                 text = review.comment,
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
-                color = Color(0xFF334155),
+                color = InkPrimary.copy(alpha = 0.85f),
             )
         }
     }
@@ -1078,25 +1088,43 @@ private fun WriteReviewDialog(
 @Composable
 private fun AmenityChip(name: String) {
     val amenityIcon = when {
-        name.contains("wifi", ignoreCase = true) ->
+        name.contains("wifi", ignoreCase = true) || name.contains("wi-fi", ignoreCase = true) ->
             Icons.Default.Wifi
 
         name.contains("pool", ignoreCase = true) ->
             Icons.Default.Pool
 
-        name.contains("breakfast", ignoreCase = true) ->
+        name.contains("breakfast", ignoreCase = true) || name.contains("cafe", ignoreCase = true) ->
             Icons.Default.FreeBreakfast
+
+        name.contains("air", ignoreCase = true) || name.contains("ac", ignoreCase = true) ->
+            Icons.Default.AcUnit
+
+        name.contains("parking", ignoreCase = true) ->
+            Icons.Default.LocalParking
+
+        name.contains("airport", ignoreCase = true) || name.contains("pickup", ignoreCase = true) ->
+            Icons.Default.AirportShuttle
+
+        name.contains("desk", ignoreCase = true) ->
+            Icons.Default.Desk
+
+        name.contains("balcony", ignoreCase = true) || name.contains("terrace", ignoreCase = true) ->
+            Icons.Default.Balcony
+
+        name.contains("spa", ignoreCase = true) || name.contains("massage", ignoreCase = true) ->
+            Icons.Default.Spa
+
+        name.contains("24h", ignoreCase = true) ->
+            Icons.Default.Schedule
 
         else -> Icons.Default.CheckCircle
     }
 
     Surface(
-        color = Color.Transparent,
+        color = Color.White,
         shape = RoundedCornerShape(11.dp),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            Color.LightGray
-        )
+        border = BorderStroke(1.dp, OutlineIvory),
     ) {
         Row(
             modifier = Modifier.padding(
@@ -1117,7 +1145,8 @@ private fun AmenityChip(name: String) {
             Text(
                 text = name,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                color = InkPrimary,
             )
         }
     }

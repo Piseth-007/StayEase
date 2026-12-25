@@ -18,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -33,7 +32,10 @@ import com.example.stayease.ui.components.FilterDialog
 import com.example.stayease.ui.components.ListingCardItem
 import com.example.stayease.ui.components.SearchHeaderCard
 import com.example.stayease.ui.components.StayEaseTopHeader
+import com.example.stayease.ui.theme.BackgroundLight
 import com.example.stayease.ui.theme.ConfirmedGreen
+import com.example.stayease.ui.theme.InkPrimary
+import com.example.stayease.ui.theme.InkSecondary
 import com.example.stayease.ui.theme.StayEaseTheme
 
 @Composable
@@ -65,7 +67,7 @@ fun SearchHomeScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = Color(0xFFF6F8FB),
+        containerColor = BackgroundLight,
         topBar = {
             StayEaseTopHeader(
                 userName = currentUser?.name ?: "Cristaino",
@@ -112,7 +114,7 @@ fun SearchHomeScreen(
                         text = "${listings.size} available stays",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1A1A1A),
+                        color = InkPrimary,
                     )
 
                     Text(
@@ -135,7 +137,7 @@ fun SearchHomeScreen(
                     ) {
                         Text(
                             text = "No stays match your search criteria.\nTry searching another city or adjusting filters.",
-                            color = Color.Gray,
+                            color = InkSecondary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                         )

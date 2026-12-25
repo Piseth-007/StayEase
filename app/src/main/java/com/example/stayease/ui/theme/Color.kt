@@ -2,56 +2,65 @@ package com.example.stayease.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// StayEase Ocean Navy & Warm Gold hospitality palette
-val StayNavy = Color(0xFF0F3D5E)
-val NavyPrimaryLight = Color(0xFF0F3D5E)
+// StayEase "Quiet Threshold" Palette:
+// Deep Harbor Navy (#14324A) for trust, Warm Coral (#FF6F59) for welcome, Soft Ivory (#F7F3EC) for air.
+val StayNavy = Color(0xFF14324A)
+val StayCoral = Color(0xFFFF6F59)
+val StayCoralDeep = Color(0xFFD9533F)
+val StayIvory = Color(0xFFF7F3EC)
+
+val NavyPrimaryLight = StayNavy
 val OnNavyPrimaryLight = Color(0xFFFFFFFF)
-val NavyContainerLight = Color(0xFFD6E8F8)
-val OnNavyContainerLight = Color(0xFF062138)
+val NavyContainerLight = Color(0xFFE2EBF2)
+val OnNavyContainerLight = Color(0xFF0D2335)
 
-val SlateSecondaryLight = Color(0xFF4A6072)
+val SlateSecondaryLight = Color(0xFF4F6678)
 val OnSlateSecondaryLight = Color(0xFFFFFFFF)
-val SlateContainerLight = Color(0xFFD7E4F0)
-val OnSlateContainerLight = Color(0xFF102536)
+val SlateContainerLight = Color(0xFFE9EEF2)
+val OnSlateContainerLight = Color(0xFF182C3C)
 
-val GoldTertiaryLight = Color(0xFFC88A2E)
-val OnGoldTertiaryLight = Color(0xFFFFFFFF)
-val GoldContainerLight = Color(0xFFFFE8C2)
-val OnGoldContainerLight = Color(0xFF332000)
+val CoralTertiaryLight = StayCoral
+val OnCoralTertiaryLight = Color(0xFFFFFFFF)
+val CoralContainerLight = Color(0xFFFFEAE5)
+val OnCoralContainerLight = Color(0xFF5C1E14)
 
-val BackgroundLight = Color(0xFFF6F8FB)
+val BackgroundLight = StayIvory
 val SurfaceLight = Color(0xFFFFFFFF)
-val SurfaceVariantLight = Color(0xFFE4ECF3)
-val OnSurfaceVariantLight = Color(0xFF42515E)
+val SurfaceVariantLight = Color(0xFFEDE6DA)
+val OnSurfaceVariantLight = Color(0xFF536473)
+val OutlineIvory = Color(0xFFE4DCCE)
+val DividerIvory = Color(0xFFEFEAE0)
+val InkPrimary = Color(0xFF142636)
+val InkSecondary = Color(0xFF5B6C7B)
 
 // Dark mode counterparts
-val NavyPrimaryDark = Color(0xFF90C6F0)
-val OnNavyPrimaryDark = Color(0xFF003252)
-val NavyContainerDark = Color(0xFF0A4B75)
-val OnNavyContainerDark = Color(0xFFD6E8F8)
+val NavyPrimaryDark = Color(0xFF9AC5E6)
+val OnNavyPrimaryDark = Color(0xFF0A2438)
+val NavyContainerDark = Color(0xFF1D4361)
+val OnNavyContainerDark = Color(0xFFDDECF8)
 
-val SlateSecondaryDark = Color(0xFFB3C8DA)
-val OnSlateSecondaryDark = Color(0xFF1E3344)
-val SlateContainerDark = Color(0xFF344A5C)
-val OnSlateContainerDark = Color(0xFFD7E4F0)
+val SlateSecondaryDark = Color(0xFFB4C8D8)
+val OnSlateSecondaryDark = Color(0xFF1F3342)
+val SlateContainerDark = Color(0xFF33495A)
+val OnSlateContainerDark = Color(0xFFDCE7F0)
 
-val GoldTertiaryDark = Color(0xFFF2BE6B)
-val OnGoldTertiaryDark = Color(0xFF452B00)
-val GoldContainerDark = Color(0xFF634005)
-val OnGoldContainerDark = Color(0xFFFFE8C2)
+val CoralTertiaryDark = Color(0xFFFF8F7D)
+val OnCoralTertiaryDark = Color(0xFF52170E)
+val CoralContainerDark = Color(0xFF75291E)
+val OnCoralContainerDark = Color(0xFFFFDFD9)
 
-val BackgroundDark = Color(0xFF0E141A)
-val SurfaceDark = Color(0xFF151D25)
-val SurfaceVariantDark = Color(0xFF232F3B)
-val OnSurfaceVariantDark = Color(0xFFC0CDD9)
+val BackgroundDark = Color(0xFF0E1821)
+val SurfaceDark = Color(0xFF15222E)
+val SurfaceVariantDark = Color(0xFF213140)
+val OnSurfaceVariantDark = Color(0xFFC2CFD9)
 
-// Brand gradients & accents
-val NavyGradientStart = Color(0xFF1E6496)
-val NavyGradientMid = Color(0xFF15507A)
-val NavyGradientEnd = Color(0xFF0F3D5E)
+// Brand gradients & semantic accents
+val NavyGradientStart = Color(0xFF1F496B)
+val NavyGradientMid = Color(0xFF193D5A)
+val NavyGradientEnd = StayNavy
 
-val StarGold = Color(0xFFE09F24)
-val ConfirmedGreen = Color(0xFF157F54)
-val ConfirmedGreenBg = Color(0xFFD7F5E8)
-val CancelledRed = Color(0xFFB3261E)
-val CancelledRedBg = Color(0xFFFCE4E2)
+val StarGold = Color(0xFFF2A33C)
+val ConfirmedGreen = Color(0xFF1B7B58)
+val ConfirmedGreenBg = Color(0xFFE0F3EB)
+val CancelledRed = Color(0xFFC93B32)
+val CancelledRedBg = Color(0xFFFCE6E4)

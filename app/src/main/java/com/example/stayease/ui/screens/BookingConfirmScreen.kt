@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,8 +55,10 @@ import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.BookingStatusBadge
 import com.example.stayease.ui.components.ListingPhoto
 import com.example.stayease.ui.components.StayTypeBadge
+import com.example.stayease.ui.theme.BackgroundLight
 import com.example.stayease.ui.theme.ConfirmedGreen
 import com.example.stayease.ui.theme.ConfirmedGreenBg
+import com.example.stayease.ui.theme.StayCoral
 import com.example.stayease.ui.theme.StayEaseTheme
 import com.example.stayease.ui.theme.StayNavy
 import java.time.LocalDate
@@ -84,6 +87,7 @@ fun BookingConfirmScreen(
 
     Scaffold(
         modifier = modifier,
+        containerColor = BackgroundLight,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -106,7 +110,10 @@ fun BookingConfirmScreen(
         },
         bottomBar = {
             if (listing != null) {
-                Surface(shadowElevation = 8.dp) {
+                Surface(
+                    color = Color.White,
+                    shadowElevation = 8.dp,
+                ) {
                     val booking = confirmedBooking
                     if (booking == null) {
                         ReviewBottomBar(
@@ -260,13 +267,17 @@ private fun ReviewBottomBar(totalUsd: Int, isBooking: Boolean, onConfirm: () -> 
             onClick = onConfirm,
             enabled = !isBooking,
             shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = StayCoral,
+                contentColor = Color.White,
+            ),
             modifier = Modifier.height(50.dp),
         ) {
             if (isBooking) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(20.dp),
                     strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary,
+                    color = Color.White,
                 )
             } else {
                 Text("Confirm booking", fontWeight = FontWeight.Bold)

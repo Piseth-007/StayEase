@@ -83,20 +83,28 @@ import com.example.stayease.data.MockStayEaseRepository
 import com.example.stayease.data.StayEaseRepository
 import com.example.stayease.model.User
 import com.example.stayease.model.UserRole
+import com.example.stayease.ui.components.StayEaseLogoMark
+import com.example.stayease.ui.components.StayEaseWordmark
 import com.example.stayease.ui.theme.BackgroundLight
 import com.example.stayease.ui.theme.CancelledRed
 import com.example.stayease.ui.theme.CancelledRedBg
-import com.example.stayease.ui.theme.GoldContainerLight
-import com.example.stayease.ui.theme.GoldTertiaryLight
+import com.example.stayease.ui.theme.CoralContainerLight
+import com.example.stayease.ui.theme.DividerIvory
+import com.example.stayease.ui.theme.InkPrimary
+import com.example.stayease.ui.theme.InkSecondary
 import com.example.stayease.ui.theme.NavyContainerLight
 import com.example.stayease.ui.theme.NavyPrimaryLight
+import com.example.stayease.ui.theme.OnCoralContainerLight
+import com.example.stayease.ui.theme.OutlineIvory
+import com.example.stayease.ui.theme.StayCoralDeep
 import com.example.stayease.ui.theme.StayEaseTheme
+import com.example.stayease.ui.theme.SurfaceVariantLight
 import kotlinx.coroutines.launch
 
-private val AuthTextPrimary = Color(0xFF0F172A)
-private val AuthTextSecondary = Color(0xFF64748B)
-private val AuthFieldBorder = Color(0xFFD5DFEA)
-private val AuthPillBg = Color(0xFFEDF2F7)
+private val AuthTextPrimary = InkPrimary
+private val AuthTextSecondary = InkSecondary
+private val AuthFieldBorder = OutlineIvory
+private val AuthPillBg = SurfaceVariantLight
 
 @Composable
 fun SignInScreen(
@@ -236,9 +244,9 @@ fun SignInScreenContent(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color(0xBF0A2B44),
-                                Color(0xD90F3D5E),
-                                Color(0xF508243A),
+                                Color(0xC814324A),
+                                Color(0xDE14324A),
+                                Color(0xF50C2030),
                             )
                         )
                     )
@@ -256,27 +264,8 @@ fun SignInScreenContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Surface(
-                        modifier = Modifier.size(38.dp),
-                        shape = RoundedCornerShape(11.dp),
-                        color = Color.White.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, GoldContainerLight.copy(alpha = 0.45f)),
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                            contentDescription = "StayEase Logo",
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(2.dp),
-                        )
-                    }
-                    Text(
-                        text = "StayEase",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        letterSpacing = (-0.3).sp,
-                    )
+                    StayEaseLogoMark(size = 40.dp)
+                    StayEaseWordmark(fontSize = 22.sp, onDarkSurface = true)
                 }
 
                 // Dynamic Welcome Copy
@@ -318,7 +307,7 @@ fun SignInScreenContent(
                 .padding(horizontal = 16.dp),
             shape = RoundedCornerShape(24.dp),
             color = Color.White,
-            border = BorderStroke(1.dp, Color(0xFFE6ECF2)),
+            border = BorderStroke(1.dp, OutlineIvory),
             shadowElevation = 4.dp,
         ) {
             Column(
@@ -587,7 +576,7 @@ fun SignInScreenContent(
                 ) {
                     HorizontalDivider(
                         modifier = Modifier.weight(1f),
-                        color = Color(0xFFE6ECF2),
+                        color = DividerIvory,
                     )
                     Text(
                         text = "or continue with",
@@ -597,7 +586,7 @@ fun SignInScreenContent(
                     )
                     HorizontalDivider(
                         modifier = Modifier.weight(1f),
-                        color = Color(0xFFE6ECF2),
+                        color = DividerIvory,
                     )
                 }
 
@@ -705,8 +694,8 @@ fun SignInScreenContent(
                     Surface(
                         onClick = { onDemoSignIn(UserRole.ADMIN) },
                         shape = CircleShape,
-                        color = GoldContainerLight.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, GoldContainerLight),
+                        color = CoralContainerLight,
+                        border = BorderStroke(1.dp, CoralContainerLight),
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -716,14 +705,14 @@ fun SignInScreenContent(
                             Icon(
                                 imageVector = Icons.Default.AdminPanelSettings,
                                 contentDescription = null,
-                                tint = GoldTertiaryLight,
+                                tint = StayCoralDeep,
                                 modifier = Modifier.size(15.dp),
                             )
                             Text(
                                 text = "Admin",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF6B4608),
+                                color = OnCoralContainerLight,
                             )
                         }
                     }

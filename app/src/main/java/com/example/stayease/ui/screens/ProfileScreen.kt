@@ -79,18 +79,22 @@ import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.theme.BackgroundLight
 import com.example.stayease.ui.theme.CancelledRed
 import com.example.stayease.ui.theme.CancelledRedBg
-import com.example.stayease.ui.theme.GoldContainerLight
-import com.example.stayease.ui.theme.GoldTertiaryLight
+import com.example.stayease.ui.theme.CoralContainerLight
+import com.example.stayease.ui.theme.DividerIvory
+import com.example.stayease.ui.theme.InkPrimary
+import com.example.stayease.ui.theme.InkSecondary
 import com.example.stayease.ui.theme.NavyContainerLight
 import com.example.stayease.ui.theme.NavyPrimaryLight
-import com.example.stayease.ui.theme.OnGoldContainerLight
-import com.example.stayease.ui.theme.StarGold
+import com.example.stayease.ui.theme.OnCoralContainerLight
+import com.example.stayease.ui.theme.OutlineIvory
+import com.example.stayease.ui.theme.StayCoral
+import com.example.stayease.ui.theme.StayCoralDeep
 import kotlinx.coroutines.launch
 
-private val TextPrimary = Color(0xFF0F172A)
-private val TextSecondary = Color(0xFF64748B)
-private val CardBorder = Color(0xFFE6ECF2)
-private val DividerHairline = Color(0xFFF1F5F9)
+private val TextPrimary = InkPrimary
+private val TextSecondary = InkSecondary
+private val CardBorder = OutlineIvory
+private val DividerHairline = DividerIvory
 
 @Composable
 fun ProfileScreen(
@@ -239,7 +243,7 @@ fun ProfileScreen(
                                 icon = Icons.Default.AdminPanelSettings,
                                 title = "Admin Panel",
                                 subtitle = "Manage listings & bookings",
-                                iconTint = GoldTertiaryLight,
+                                iconTint = StayCoralDeep,
                                 onClick = onOpenAdminPanel,
                             )
                         }
@@ -587,7 +591,7 @@ private fun UnifiedProfileCard(
                             .size(56.dp)
                             .clip(CircleShape)
                             .background(NavyPrimaryLight)
-                            .border(2.dp, GoldTertiaryLight, CircleShape),
+                            .border(2.dp, StayCoral, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (user != null) {
@@ -627,13 +631,13 @@ private fun UnifiedProfileCard(
                             if (user != null) {
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
-                                    color = GoldContainerLight,
+                                    color = CoralContainerLight,
                                 ) {
                                     Text(
-                                        text = if (user.role == UserRole.ADMIN) "Admin" else "Gold",
+                                        text = if (user.role == UserRole.ADMIN) "Admin" else "Member",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = OnGoldContainerLight,
+                                        color = OnCoralContainerLight,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                     )
                                 }
@@ -811,8 +815,8 @@ private fun CompactRewardsCard(totalNights: Int) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFFFFFBF2),
-        border = BorderStroke(1.dp, GoldContainerLight),
+        color = Color(0xFFFFF8F5),
+        border = BorderStroke(1.dp, CoralContainerLight),
     ) {
         Column(
             modifier = Modifier
@@ -832,21 +836,21 @@ private fun CompactRewardsCard(totalNights: Int) {
                     Icon(
                         imageVector = Icons.Default.Star,
                         contentDescription = null,
-                        tint = StarGold,
+                        tint = StayCoral,
                         modifier = Modifier.size(17.dp),
                     )
                     Text(
-                        text = "StayEase Rewards",
+                        text = "Stayease Rewards",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = OnGoldContainerLight,
+                        color = OnCoralContainerLight,
                     )
                 }
                 Text(
                     text = "${totalNights.coerceAtMost(targetNights)}/$targetNights nights",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = GoldTertiaryLight,
+                    color = StayCoralDeep,
                 )
             }
 
@@ -856,8 +860,8 @@ private fun CompactRewardsCard(totalNights: Int) {
                     .fillMaxWidth()
                     .height(6.dp)
                     .clip(RoundedCornerShape(999.dp)),
-                color = GoldTertiaryLight,
-                trackColor = GoldContainerLight,
+                color = StayCoral,
+                trackColor = CoralContainerLight,
             )
 
             Text(
@@ -867,7 +871,7 @@ private fun CompactRewardsCard(totalNights: Int) {
                     "$remaining more ${if (remaining == 1) "night" else "nights"} to unlock 10% off your next stay"
                 },
                 fontSize = 12.sp,
-                color = OnGoldContainerLight.copy(alpha = 0.8f),
+                color = OnCoralContainerLight.copy(alpha = 0.8f),
             )
         }
     }
@@ -959,7 +963,7 @@ private fun SettingsNavRow(
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            tint = Color(0xFFCBD5E1),
+            tint = OutlineIvory,
             modifier = Modifier.size(20.dp),
         )
     }
@@ -1001,9 +1005,9 @@ private fun SettingsSwitchRow(
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
-                checkedTrackColor = NavyPrimaryLight,
+                checkedTrackColor = StayCoral,
                 uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = Color(0xFFCBD5E1),
+                uncheckedTrackColor = OutlineIvory,
                 uncheckedBorderColor = Color.Transparent,
             ),
         )

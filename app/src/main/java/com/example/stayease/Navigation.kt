@@ -199,6 +199,9 @@ fun StayEaseNavigation(
                         onBrowseAsTraveller = {
                             backStack.add(SearchHomeKey)
                         },
+                        onPreviewListing = { listing ->
+                            backStack.add(ListingDetailKey(listingId = listing.id))
+                        },
                         onSignOut = {
                             viewModel.signOut()
                             replaceRoot(SignInKey)

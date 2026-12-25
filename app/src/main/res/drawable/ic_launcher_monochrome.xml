@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Monochrome Archway for Themed Launcher Icons -->
+    <path
+        android:pathData="M37.6875,73.125V50.625A16.3125,16.3125 0 0,1 70.3125,50.625V73.125"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="6.46875" />
+
+    <!-- Monochrome Checkmark -->
+    <path
+        android:pathData="M47.25,59.0625l5.0625,5.0625l8.71875,-9.84375"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="5.90625" />
+</vector>

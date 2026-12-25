@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.StayEase" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.StayEase" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ivory_background</item>
+        <item name="android:colorPrimary">@color/navy_primary</item>
+        <item name="android:colorAccent">@color/coral_accent</item>
+    </style>
 </resources>

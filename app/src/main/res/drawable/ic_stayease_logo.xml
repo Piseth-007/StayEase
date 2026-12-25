@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+
+    <!-- Deep Harbor Navy Squircle Badge -->
+    <path
+        android:fillColor="#14324A"
+        android:pathData="M116,0H396A116,116 0 0,1 512,116V396A116,116 0 0,1 396,512H116A116,116 0 0,1 0,396V116A116,116 0 0,1 116,0Z" />
+
+    <!-- White Arch -->
+    <path
+        android:pathData="M140,392V232A116,116 0 0,1 372,232V392"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="46" />
+
+    <!-- Warm Coral Checkmark -->
+    <path
+        android:pathData="M208,292l36,36l62,-70"
+        android:strokeColor="#FF6F59"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="42" />
+</vector>

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -18,6 +19,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,7 +35,12 @@ import com.example.stayease.model.Listing
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.ListingCardItem
 import com.example.stayease.ui.components.StayEaseScreenHeader
+import com.example.stayease.ui.theme.BackgroundLight
+import com.example.stayease.ui.theme.CoralContainerLight
+import com.example.stayease.ui.theme.InkPrimary
+import com.example.stayease.ui.theme.InkSecondary
 import com.example.stayease.ui.theme.NavyPrimaryLight
+import com.example.stayease.ui.theme.StayCoral
 
 @Composable
 fun SavedStaysScreen(
@@ -46,7 +53,7 @@ fun SavedStaysScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = Color(0xFFF6F8FB),
+        containerColor = BackgroundLight,
         topBar = {
             StayEaseScreenHeader(
                 title = "Saved Stays",
@@ -66,24 +73,32 @@ fun SavedStaysScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.FavoriteBorder,
-                        contentDescription = "No saved stays",
-                        tint = Color.Gray,
-                        modifier = Modifier.size(72.dp),
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = CoralContainerLight,
+                        modifier = Modifier.size(88.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.FavoriteBorder,
+                                contentDescription = "No saved stays",
+                                tint = StayCoral,
+                                modifier = Modifier.size(44.dp),
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         text = "No saved stays yet",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.Black,
+                        color = InkPrimary,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "Tap the heart icon on any hotel, homestay, or guesthouse to save it here for later.",
                         fontSize = 14.sp,
-                        color = Color.Gray,
+                        color = InkSecondary,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(modifier = Modifier.height(24.dp))

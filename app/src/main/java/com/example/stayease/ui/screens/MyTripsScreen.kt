@@ -41,7 +41,13 @@ import com.example.stayease.model.Booking
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.BookingCardItem
 import com.example.stayease.ui.components.StayEaseScreenHeader
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
+import com.example.stayease.ui.theme.BackgroundLight
 import com.example.stayease.ui.theme.CancelledRed
+import com.example.stayease.ui.theme.InkPrimary
+import com.example.stayease.ui.theme.InkSecondary
+import com.example.stayease.ui.theme.NavyContainerLight
 import com.example.stayease.ui.theme.StayEaseTheme
 import com.example.stayease.ui.theme.NavyPrimaryLight
 
@@ -72,14 +78,14 @@ fun MyTripsScreen(
                     text = "Cancel Booking?",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.Black,
+                    color = InkPrimary,
                 )
             },
             text = {
                 Text(
                     text = "Are you sure you want to cancel your booking at ${booking.listingTitle} (Ref: ${booking.referenceCode})? This action cannot be undone.",
                     fontSize = 14.sp,
-                    color = Color(0xFF444444),
+                    color = InkSecondary,
                 )
             },
             confirmButton = {
@@ -114,7 +120,7 @@ fun MyTripsScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = Color(0xFFF6F8FB),
+        containerColor = BackgroundLight,
         topBar = {
             StayEaseScreenHeader(
                 title = "My Trips",
@@ -134,24 +140,32 @@ fun MyTripsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Luggage,
-                        contentDescription = "No Trips",
-                        tint = Color.Gray,
-                        modifier = Modifier.size(72.dp),
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = NavyContainerLight,
+                        modifier = Modifier.size(88.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Luggage,
+                                contentDescription = "No Trips",
+                                tint = NavyPrimaryLight,
+                                modifier = Modifier.size(44.dp),
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         text = "No trips booked yet",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.Black,
+                        color = InkPrimary,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "Search for hotels, homestays, or guesthouses across Cambodia and make your instant booking today!",
                         fontSize = 14.sp,
-                        color = Color.Gray,
+                        color = InkSecondary,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(modifier = Modifier.height(24.dp))
