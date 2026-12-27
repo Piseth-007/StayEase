@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Luggage
@@ -20,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,20 +38,21 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.stayease.R
 import com.example.stayease.model.Booking
+import com.example.stayease.model.BookingStatus
+import com.example.stayease.model.StayType
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.BookingCardItem
 import com.example.stayease.ui.components.StayEaseScreenHeader
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Surface
 import com.example.stayease.ui.theme.BackgroundLight
 import com.example.stayease.ui.theme.CancelledRed
 import com.example.stayease.ui.theme.InkPrimary
 import com.example.stayease.ui.theme.InkSecondary
 import com.example.stayease.ui.theme.NavyContainerLight
-import com.example.stayease.ui.theme.StayEaseTheme
 import com.example.stayease.ui.theme.NavyPrimaryLight
+import com.example.stayease.ui.theme.StayEaseTheme
+import java.time.LocalDate
 
 @Composable
 fun MyTripsScreen(
@@ -58,6 +61,22 @@ fun MyTripsScreen(
     modifier: Modifier = Modifier,
 ) {
     val bookings by viewModel.bookings.collectAsStateWithLifecycle()
+
+    MyTripsContent(
+        bookings = bookings,
+        onCancelBooking = viewModel::cancelBooking,
+        onBackClick = onBackClick,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun MyTripsContent(
+    bookings: List<Booking>,
+    onCancelBooking: (String) -> Unit,
+    onBackClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var bookingToCancel by remember { mutableStateOf<Booking?>(null) }
 
     bookingToCancel?.let { booking ->
@@ -91,7 +110,7 @@ fun MyTripsScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        viewModel.cancelBooking(booking.id)
+                        onCancelBooking(booking.id)
                         bookingToCancel = null
                     },
                     shape = RoundedCornerShape(10.dp),
@@ -126,7 +145,7 @@ fun MyTripsScreen(
                 title = "My Trips",
                 onBackClick = onBackClick,
             )
-        }
+        },
     ) { innerPadding ->
         if (bookings.isEmpty()) {
             Box(
@@ -192,7 +211,7 @@ fun MyTripsScreen(
             ) {
                 items(
                     items = bookings,
-                    key = { it.id }
+                    key = { it.id },
                 ) { booking ->
                     BookingCardItem(
                         booking = booking,
@@ -206,12 +225,72 @@ fun MyTripsScreen(
     }
 }
 
-@Preview(showBackground = true, heightDp = 700)
+@Preview(showBackground = true, showSystemUi = true, name = "1. My Trips - Populated")
 @Composable
-fun MyTripsScreenPreview() {
+private fun MyTripsPopulatedPreview() {
+    val sampleBookings = listOf(
+        Booking(
+            id = "b1",
+            referenceCode = "SE-8824KP",
+            listingId = "stay-pp-1",
+            listingTitle = "Mekong Breeze Boutique Hotel",
+            listingCity = "Phnom Penh",
+            listingPhotoUrl = R.drawable.stay_rooftop_pool,
+            listingType = StayType.HOTEL,
+            roomId = "stay-pp-1-deluxe",
+            roomName = "Deluxe River View King",
+            userId = "u1",
+            guestName = "Sokha Chan",
+            guestEmail = "sokha@stayease.kh",
+            guestPhone = "+855 12 345 678",
+            checkInDate = LocalDate.of(2027, 1, 6),
+            checkOutDate = LocalDate.of(2027, 1, 9),
+            guestsCount = 2,
+            pricePerNightUsd = 58,
+            totalNights = 3,
+            totalPriceUsd = 174,
+            status = BookingStatus.CONFIRMED,
+            createdAtLabel = "27 Dec 2026",
+        ),
+        Booking(
+            id = "b2",
+            referenceCode = "SE-4190SR",
+            listingId = "stay-sr-1",
+            listingTitle = "Angkor Lotus Garden Homestay",
+            listingCity = "Siem Reap",
+            listingPhotoUrl = R.drawable.stay_room_wood_headboard,
+            listingType = StayType.HOMESTAY,
+            roomId = "stay-sr-1-garden",
+            roomName = "Garden View Wooden Suite",
+            userId = "u1",
+            guestName = "Sokha Chan",
+            guestEmail = "sokha@stayease.kh",
+            checkInDate = LocalDate.of(2027, 1, 15),
+            checkOutDate = LocalDate.of(2027, 1, 17),
+            guestsCount = 2,
+            pricePerNightUsd = 26,
+            totalNights = 2,
+            totalPriceUsd = 52,
+            status = BookingStatus.CANCELLED,
+            createdAtLabel = "25 Dec 2026",
+        ),
+    )
     StayEaseTheme {
-        MyTripsScreen(
-            viewModel = viewModel(),
+        MyTripsContent(
+            bookings = sampleBookings,
+            onCancelBooking = {},
+            onBackClick = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true, name = "2. My Trips - Empty")
+@Composable
+private fun MyTripsEmptyPreview() {
+    StayEaseTheme {
+        MyTripsContent(
+            bookings = emptyList(),
+            onCancelBooking = {},
             onBackClick = {},
         )
     }

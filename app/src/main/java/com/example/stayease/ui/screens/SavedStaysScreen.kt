@@ -28,10 +28,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.stayease.R
 import com.example.stayease.model.Listing
+import com.example.stayease.model.StayType
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.ListingCardItem
 import com.example.stayease.ui.components.StayEaseScreenHeader
@@ -41,6 +44,7 @@ import com.example.stayease.ui.theme.InkPrimary
 import com.example.stayease.ui.theme.InkSecondary
 import com.example.stayease.ui.theme.NavyPrimaryLight
 import com.example.stayease.ui.theme.StayCoral
+import com.example.stayease.ui.theme.StayEaseTheme
 
 @Composable
 fun SavedStaysScreen(
@@ -51,6 +55,23 @@ fun SavedStaysScreen(
 ) {
     val savedListings by viewModel.savedListings.collectAsStateWithLifecycle()
 
+    SavedStaysContent(
+        savedListings = savedListings,
+        onListingClick = onListingClick,
+        onToggleSave = viewModel::toggleSavedListing,
+        onExploreClick = onExploreClick,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun SavedStaysContent(
+    savedListings: List<Listing>,
+    onListingClick: (Listing) -> Unit,
+    onToggleSave: (String) -> Unit,
+    onExploreClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = BackgroundLight,
@@ -131,10 +152,77 @@ fun SavedStaysScreen(
                         listing = listing,
                         onClick = { onListingClick(listing) },
                         isSaved = true,
-                        onToggleSave = { viewModel.toggleSavedListing(listing.id) },
+                        onToggleSave = { onToggleSave(listing.id) },
                     )
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true, name = "1. Saved Stays - Populated")
+@Composable
+private fun SavedStaysPopulatedPreview() {
+    val samples = listOf(
+        Listing(
+            id = "s1",
+            title = "Mekong Breeze Boutique Hotel",
+            type = StayType.HOTEL,
+            city = "Phnom Penh",
+            address = "Sisowath Quay, Phnom Penh",
+            latitude = 11.5681,
+            longitude = 104.9317,
+            pricePerNightUsd = 58,
+            maxGuests = 4,
+            rating = 4.8,
+            description = "Boutique hotel overlooking the riverfront.",
+            amenities = listOf("Free Wi-Fi", "Rooftop Pool"),
+            cancellationPolicy = "Free cancellation up to 24h.",
+            photoUrls = listOf(R.drawable.stay_rooftop_pool),
+            isAvailable = true,
+            hostName = "Dara Hospitality Group",
+            isFeatured = true,
+            discountPercent = 20,
+        ),
+        Listing(
+            id = "s2",
+            title = "Angkor Lotus Garden Homestay",
+            type = StayType.HOMESTAY,
+            city = "Siem Reap",
+            address = "Wat Bo Village, Siem Reap",
+            latitude = 13.3633,
+            longitude = 103.8564,
+            pricePerNightUsd = 26,
+            maxGuests = 4,
+            rating = 4.9,
+            description = "Warm Khmer wooden homestay with tropical garden.",
+            amenities = listOf("Free Wi-Fi", "Breakfast Included"),
+            cancellationPolicy = "Free cancellation up to 24h.",
+            photoUrls = listOf(R.drawable.stay_room_wood_headboard),
+            isAvailable = true,
+            hostName = "Sophea & Family",
+            isFeatured = true,
+        ),
+    )
+    StayEaseTheme {
+        SavedStaysContent(
+            savedListings = samples,
+            onListingClick = {},
+            onToggleSave = {},
+            onExploreClick = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true, name = "2. Saved Stays - Empty")
+@Composable
+private fun SavedStaysEmptyPreview() {
+    StayEaseTheme {
+        SavedStaysContent(
+            savedListings = emptyList(),
+            onListingClick = {},
+            onToggleSave = {},
+            onExploreClick = {},
+        )
     }
 }

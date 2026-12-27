@@ -479,9 +479,17 @@ private fun DetailRow(label: String, value: String, emphasize: Boolean = false) 
 @Composable
 private fun BookingConfirmReviewPreview() {
     val sampleListing = MockStayEaseRepository.sampleListings().first()
+    val sampleRoom = sampleListing.effectiveRooms.first()
     StayEaseTheme {
         BookingConfirmScreen(
             listingId = sampleListing.id,
+            roomId = sampleRoom.id,
+            roomName = sampleRoom.name,
+            roomPriceUsd = sampleRoom.pricePerNightUsd,
+            guestName = "Sokha Chan",
+            guestEmail = "sokha@stayease.kh",
+            guestPhone = "+855 12 345 678",
+            specialRequests = "Arrival: 14:00 – 16:00 · Nationality: Cambodia",
             checkIn = LocalDate.now().plusDays(2),
             checkOut = LocalDate.now().plusDays(4),
             guests = 2,

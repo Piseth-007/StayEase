@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -89,6 +90,7 @@ import com.example.stayease.ui.theme.OnCoralContainerLight
 import com.example.stayease.ui.theme.OutlineIvory
 import com.example.stayease.ui.theme.StayCoral
 import com.example.stayease.ui.theme.StayCoralDeep
+import com.example.stayease.ui.theme.StayEaseTheme
 import kotlinx.coroutines.launch
 
 private val TextPrimary = InkPrimary
@@ -120,6 +122,59 @@ fun ProfileScreen(
     val activeTripsCount = confirmedBookings.size
     val totalNightsBooked = confirmedBookings.sumOf { it.totalNights }
 
+    ProfileScreenContent(
+        currentUser = currentUser,
+        activeTripsCount = activeTripsCount,
+        savedStaysCount = savedListings.size,
+        totalNightsBooked = totalNightsBooked,
+        preferredCurrency = preferredCurrency,
+        preferredLanguage = preferredLanguage,
+        bookingNotificationsEnabled = bookingNotificationsEnabled,
+        dealAlertsEnabled = dealAlertsEnabled,
+        onPreferredCurrencyChanged = viewModel::onPreferredCurrencyChanged,
+        onPreferredLanguageChanged = viewModel::onPreferredLanguageChanged,
+        onBookingNotificationsToggled = viewModel::onBookingNotificationsToggled,
+        onDealAlertsToggled = viewModel::onDealAlertsToggled,
+        onUpdateUserProfile = { name, phone, city, bio, onResult ->
+            viewModel.updateUserProfile(name, phone, city, bio, onResult)
+        },
+        onOpenAdminPanel = onOpenAdminPanel,
+        onSignInClick = onSignInClick,
+        onSignOutClick = onSignOutClick,
+        onMyTripsClick = onMyTripsClick,
+        onSavedStaysClick = onSavedStaysClick,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun ProfileScreenContent(
+    currentUser: User?,
+    activeTripsCount: Int,
+    savedStaysCount: Int,
+    totalNightsBooked: Int,
+    preferredCurrency: String,
+    preferredLanguage: String,
+    bookingNotificationsEnabled: Boolean,
+    dealAlertsEnabled: Boolean,
+    onPreferredCurrencyChanged: (String) -> Unit,
+    onPreferredLanguageChanged: (String) -> Unit,
+    onBookingNotificationsToggled: (Boolean) -> Unit,
+    onDealAlertsToggled: (Boolean) -> Unit,
+    onUpdateUserProfile: (
+        name: String,
+        phone: String,
+        city: String,
+        bio: String,
+        onResult: (Result<User>) -> Unit,
+    ) -> Unit,
+    onOpenAdminPanel: () -> Unit,
+    onSignInClick: () -> Unit,
+    onSignOutClick: () -> Unit,
+    onMyTripsClick: () -> Unit = {},
+    onSavedStaysClick: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
@@ -202,7 +257,7 @@ fun ProfileScreen(
                 UnifiedProfileCard(
                     user = currentUser,
                     activeTripsCount = activeTripsCount,
-                    savedStaysCount = savedListings.size,
+                    savedStaysCount = savedStaysCount,
                     totalNights = totalNightsBooked,
                     onTripsClick = onMyTripsClick,
                     onSavedClick = onSavedStaysClick,
@@ -220,11 +275,10 @@ fun ProfileScreen(
             // 4. Account Section (Signed-In Only)
             if (currentUser != null) {
                 item {
-                    val user = currentUser!!
                     SettingsSection(label = "ACCOUNT") {
                         val personalSummary = listOfNotNull(
-                            user.phone.takeIf { it.isNotBlank() },
-                            user.city.takeIf { it.isNotBlank() },
+                            currentUser.phone.takeIf { it.isNotBlank() },
+                            currentUser.city.takeIf { it.isNotBlank() },
                         ).joinToString(" · ").ifBlank { "Add phone & city" }
 
                         SettingsNavRow(
@@ -234,7 +288,7 @@ fun ProfileScreen(
                             onClick = { showEditProfileDialog = true },
                         )
 
-                        if (user.role == UserRole.ADMIN) {
+                        if (currentUser.role == UserRole.ADMIN) {
                             HorizontalDivider(
                                 color = DividerHairline,
                                 modifier = Modifier.padding(start = 52.dp, end = 16.dp),
@@ -278,7 +332,7 @@ fun ProfileScreen(
                         icon = Icons.Outlined.Notifications,
                         title = "Booking Reminders",
                         checked = bookingNotificationsEnabled,
-                        onCheckedChange = viewModel::onBookingNotificationsToggled,
+                        onCheckedChange = onBookingNotificationsToggled,
                     )
                     HorizontalDivider(
                         color = DividerHairline,
@@ -288,7 +342,7 @@ fun ProfileScreen(
                         icon = Icons.Outlined.LocalOffer,
                         title = "Deals & Seasonal Offers",
                         checked = dealAlertsEnabled,
-                        onCheckedChange = viewModel::onDealAlertsToggled,
+                        onCheckedChange = onDealAlertsToggled,
                     )
                 }
             }
@@ -365,15 +419,10 @@ fun ProfileScreen(
     // Dialogs
     if (showEditProfileDialog && currentUser != null) {
         EditProfileDialog(
-            user = currentUser!!,
+            user = currentUser,
             onDismiss = { showEditProfileDialog = false },
             onSave = { name, phone, city, bio ->
-                viewModel.updateUserProfile(
-                    name = name,
-                    phone = phone,
-                    city = city,
-                    bio = bio,
-                ) { result ->
+                onUpdateUserProfile(name, phone, city, bio) { result ->
                     result.onSuccess {
                         showEditProfileDialog = false
                         coroutineScope.launch {
@@ -396,7 +445,7 @@ fun ProfileScreen(
             selectedOption = preferredCurrency,
             onDismiss = { showCurrencyDialog = false },
             onSelect = { chosen ->
-                viewModel.onPreferredCurrencyChanged(chosen)
+                onPreferredCurrencyChanged(chosen)
                 showCurrencyDialog = false
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar("Currency set to $chosen")
@@ -412,7 +461,7 @@ fun ProfileScreen(
             selectedOption = preferredLanguage,
             onDismiss = { showLanguageDialog = false },
             onSelect = { chosen ->
-                viewModel.onPreferredLanguageChanged(chosen)
+                onPreferredLanguageChanged(chosen)
                 showLanguageDialog = false
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar("Language set to $chosen")
@@ -1160,4 +1209,62 @@ private fun SingleChoicePreferenceDialog(
             }
         },
     )
+}
+
+@Preview(showBackground = true, showSystemUi = true, name = "1. Profile - Signed In (Admin)")
+@Composable
+private fun ProfileSignedInAdminPreview() {
+    StayEaseTheme {
+        ProfileScreenContent(
+            currentUser = User(
+                id = "admin-1",
+                name = "Piseth Leang",
+                email = "pisethleang6@gmail.com",
+                role = UserRole.ADMIN,
+                phone = "+855 12 888 999",
+                city = "Phnom Penh, Cambodia",
+                memberSince = "2026",
+            ),
+            activeTripsCount = 3,
+            savedStaysCount = 4,
+            totalNightsBooked = 8,
+            preferredCurrency = "USD ($)",
+            preferredLanguage = "English",
+            bookingNotificationsEnabled = true,
+            dealAlertsEnabled = true,
+            onPreferredCurrencyChanged = {},
+            onPreferredLanguageChanged = {},
+            onBookingNotificationsToggled = {},
+            onDealAlertsToggled = {},
+            onUpdateUserProfile = { _, _, _, _, _ -> },
+            onOpenAdminPanel = {},
+            onSignInClick = {},
+            onSignOutClick = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true, name = "2. Profile - Guest")
+@Composable
+private fun ProfileGuestPreview() {
+    StayEaseTheme {
+        ProfileScreenContent(
+            currentUser = null,
+            activeTripsCount = 0,
+            savedStaysCount = 0,
+            totalNightsBooked = 0,
+            preferredCurrency = "USD ($)",
+            preferredLanguage = "English",
+            bookingNotificationsEnabled = true,
+            dealAlertsEnabled = true,
+            onPreferredCurrencyChanged = {},
+            onPreferredLanguageChanged = {},
+            onBookingNotificationsToggled = {},
+            onDealAlertsToggled = {},
+            onUpdateUserProfile = { _, _, _, _, _ -> },
+            onOpenAdminPanel = {},
+            onSignInClick = {},
+            onSignOutClick = {},
+        )
+    }
 }
