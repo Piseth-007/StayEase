@@ -8,6 +8,14 @@ object FirebaseCollections {
     const val USERS = "users"
     const val LISTINGS = "listings"
     const val BOOKINGS = "bookings"
+    const val BOOKED_SLOTS = "bookedSlots"
+
+    object BookedSlotFields {
+        const val ROOM_ID = "roomId"
+        const val CHECK_IN_DATE = "checkInDate"
+        const val CHECK_OUT_DATE = "checkOutDate"
+        const val STATUS = "status"
+    }
 
     object UserFields {
         const val NAME = "name"

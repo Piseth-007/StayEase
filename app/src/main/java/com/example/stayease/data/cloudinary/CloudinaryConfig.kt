@@ -13,8 +13,8 @@ package com.example.stayease.data.cloudinary
  *    - Paste that name into [UPLOAD_PRESET].
  */
 object CloudinaryConfig {
-    const val CLOUD_NAME: String = "YOUR_CLOUD_NAME"
-    const val UPLOAD_PRESET: String = "YOUR_UNSIGNED_UPLOAD_PRESET"
+    const val CLOUD_NAME: String = "zorqbom5"
+    const val UPLOAD_PRESET: String = "stayease_unsigned"
     const val BASE_FOLDER: String = "stayease/listings"
 
     val isConfigured: Boolean

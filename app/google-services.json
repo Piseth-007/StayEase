@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "703555896817",
+    "project_id": "stayease-d756a",
+    "storage_bucket": "stayease-d756a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:703555896817:android:2fc29e9569dd67c5813050",
+        "android_client_info": {
+          "package_name": "com.example.stayease"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "703555896817-rp63fo5h6q9efbjq2hbrotn809l05o4u.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.stayease",
+            "certificate_hash": "763aa33f9ada046b18b951e09b459a75588eba94"
+          }
+        },
+        {
+          "client_id": "703555896817-l7um53jr961sfrluek970irllpgnupfo.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC67auyZtuLk6Lg6CnD8jUgEewDHfAVTVs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "703555896817-l7um53jr961sfrluek970irllpgnupfo.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

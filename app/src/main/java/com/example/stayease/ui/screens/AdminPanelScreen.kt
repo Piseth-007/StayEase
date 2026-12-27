@@ -370,34 +370,86 @@ fun AdminPanelScreen(
 
             when (selectedTabIndex) {
                 0 -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = 14.dp,
-                            bottom = 96.dp,
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        items(listings, key = { it.id }) { item ->
-                            AdminListingCard(
-                                listing = item,
-                                onToggleAvailability = { available ->
-                                    viewModel.toggleListingAvailability(item.id, available)
-                                },
-                                onPreviewClick = {
-                                    onPreviewListing(item)
-                                },
-                                onEditClick = {
-                                    editingListing = item
-                                    saveError = null
-                                    showListingDialog = true
-                                },
-                                onDeleteClick = {
-                                    listingToDelete = item
-                                },
-                            )
+                    if (listings.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(
+                                    text = "No properties in Firestore yet",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = InkPrimary,
+                                )
+                                Text(
+                                    text = "Tap Create Room below or load the 6 starter Cambodia stays in one tap.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = InkSecondary,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Button(
+                                    onClick = {
+                                        viewModel.seedStarterListingsIfEmpty { result ->
+                                            coroutineScope.launch {
+                                                result.onSuccess { count ->
+                                                    snackbarHostState.showSnackbar(
+                                                        if (count > 0) "Seeded $count starter stays to Firestore!"
+                                                        else "Listings already exist."
+                                                    )
+                                                }.onFailure { err ->
+                                                    snackbarHostState.showSnackbar(
+                                                        err.message ?: "Failed to seed starter stays."
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = StayNavy,
+                                        contentColor = Color.White,
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                ) {
+                                    Text("Seed Starter Stays", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 14.dp,
+                                bottom = 96.dp,
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            items(listings, key = { it.id }) { item ->
+                                AdminListingCard(
+                                    listing = item,
+                                    onToggleAvailability = { available ->
+                                        viewModel.toggleListingAvailability(item.id, available)
+                                    },
+                                    onPreviewClick = {
+                                        onPreviewListing(item)
+                                    },
+                                    onEditClick = {
+                                        editingListing = item
+                                        saveError = null
+                                        showListingDialog = true
+                                    },
+                                    onDeleteClick = {
+                                        listingToDelete = item
+                                    },
+                                )
+                            }
                         }
                     }
                 }

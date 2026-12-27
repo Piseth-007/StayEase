@@ -99,6 +99,9 @@ fun StayEaseNavigation(
                             }
                             replaceRoot(destination)
                         },
+                        onContinueAsGuest = {
+                            replaceRoot(SearchHomeKey)
+                        },
                     )
                 }
 

@@ -94,6 +94,11 @@ class MockStayEaseRepository : StayEaseRepository {
         return Result.success(newUser)
     }
 
+    override suspend fun signInWithGoogle(idToken: String): Result<User> {
+        _currentUser.value = demoTraveller
+        return Result.success(demoTraveller)
+    }
+
     override suspend fun registerTraveller(
         name: String,
         email: String,

@@ -85,6 +85,11 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.kotlinx.coroutines.play.services)
 
+    // Google Sign-In via Android Credential Manager
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
+
     // Local tests
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

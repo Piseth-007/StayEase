@@ -6,6 +6,7 @@ import com.example.stayease.data.MockStayEaseRepository
 import com.example.stayease.data.StayEaseRepository
 import com.example.stayease.data.cloudinary.CloudinaryConfig
 import com.example.stayease.data.cloudinary.CloudinaryImageUploader
+import com.example.stayease.data.firebase.FirebaseCollections.BookedSlotFields
 import com.example.stayease.data.firebase.FirebaseCollections.BookingFields
 import com.example.stayease.data.firebase.FirebaseCollections.ListingFields
 import com.example.stayease.data.firebase.FirebaseCollections.UserFields
@@ -26,6 +27,7 @@ import com.example.stayease.model.datesOverlap
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
 import com.google.firebase.auth.userProfileChangeRequest
 import com.google.firebase.firestore.FieldValue
@@ -128,13 +130,28 @@ class FirebaseStayEaseRepository(
                 return@addSnapshotListener
             }
             val parsedUser = snapshot?.toUser()
+            val shouldBeAdmin = isConfiguredAdmin(firebaseUser)
             if (parsedUser != null) {
-                val roleChanged = _currentUser.value?.role != parsedUser.role ||
-                    _currentUser.value?.id != parsedUser.id
-                _currentUser.value = parsedUser
+                val effectiveUser = if (shouldBeAdmin && parsedUser.role != UserRole.ADMIN) {
+                    val promoted = parsedUser.copy(role = UserRole.ADMIN)
+                    scope.launch {
+                        runCatching {
+                            userRef.set(
+                                promoted.toFirestoreMap(snapshot.toSavedListingIds()),
+                                SetOptions.merge(),
+                            ).await()
+                        }
+                    }
+                    promoted
+                } else {
+                    parsedUser
+                }
+                val roleChanged = _currentUser.value?.role != effectiveUser.role ||
+                    _currentUser.value?.id != effectiveUser.id
+                _currentUser.value = effectiveUser
                 _savedListingIds.value = snapshot.toSavedListingIds()
                 if (roleChanged || bookingsListener == null) {
-                    attachBookingsListener(parsedUser)
+                    attachBookingsListener(effectiveUser)
                 }
             } else {
                 // Create default user document if missing (e.g. first login from Console / OAuth)
@@ -145,7 +162,7 @@ class FirebaseStayEaseRepository(
                             ?.replaceFirstChar { it.uppercase() }
                         ?: "Traveller",
                     email = firebaseUser.email.orEmpty(),
-                    role = UserRole.TRAVELLER,
+                    role = if (shouldBeAdmin) UserRole.ADMIN else UserRole.TRAVELLER,
                 )
                 _currentUser.value = fallbackUser
                 attachBookingsListener(fallbackUser)
@@ -193,6 +210,19 @@ class FirebaseStayEaseRepository(
             val authResult = auth.signInWithEmailAndPassword(cleanEmail, password).await()
             val firebaseUser = authResult.user
                 ?: throw IllegalStateException("Authentication failed. Please try again.")
+            loadOrCreateUserProfile(firebaseUser)
+        }
+    }
+
+    override suspend fun signInWithGoogle(idToken: String): Result<User> {
+        if (idToken.isBlank()) {
+            return Result.failure(IllegalArgumentException("Google sign-in did not return an ID token."))
+        }
+        return runCatching {
+            val credential = GoogleAuthProvider.getCredential(idToken, null)
+            val authResult = auth.signInWithCredential(credential).await()
+            val firebaseUser = authResult.user
+                ?: throw IllegalStateException("Google authentication failed. Please try again.")
             loadOrCreateUserProfile(firebaseUser)
         }
     }
@@ -392,6 +422,9 @@ class FirebaseStayEaseRepository(
         if (cleanComment.isBlank()) {
             return Result.failure(IllegalArgumentException("Please enter a review comment."))
         }
+        if (auth.currentUser == null) {
+            return Result.failure(IllegalStateException("Please sign in to post a review."))
+        }
         val clampedRating = rating.coerceIn(1.0, 5.0)
         val author = _currentUser.value?.name?.takeIf { it.isNotBlank() } ?: "Guest Traveller"
         val review = Review(
@@ -441,6 +474,10 @@ class FirebaseStayEaseRepository(
         guestPhone: String,
         specialRequests: String,
     ): Result<Booking> {
+        val signedInUid = auth.currentUser?.uid
+            ?: return Result.failure(
+                IllegalStateException("Please sign in to complete your booking.")
+            )
         val currentUser = _currentUser.value
         val resolvedGuestName = guestName?.trim()?.takeIf { it.isNotBlank() }
             ?: currentUser?.name
@@ -468,18 +505,25 @@ class FirebaseStayEaseRepository(
         }
 
         return runCatching {
-            val existingSnap = firestore.collection(FirebaseCollections.BOOKINGS)
-                .whereEqualTo(BookingFields.LISTING_ID, listingId)
-                .whereEqualTo(BookingFields.STATUS, BookingStatus.CONFIRMED.name)
+            val listingRef = firestore.collection(FirebaseCollections.LISTINGS).document(listingId)
+            val existingSlots = listingRef.collection(FirebaseCollections.BOOKED_SLOTS)
+                .whereEqualTo(BookedSlotFields.STATUS, BookingStatus.CONFIRMED.name)
                 .get()
                 .await()
 
-            val hasOverlap = existingSnap.documents
-                .mapNotNull { it.toBooking() }
-                .any { booking ->
-                    (roomId.isBlank() || booking.roomId.isBlank() || booking.roomId == roomId) &&
-                        datesOverlap(checkIn, checkOut, booking.checkInDate, booking.checkOutDate)
-                }
+            val effectiveRoomId = selectedRoom?.id ?: roomId
+            val hasOverlap = existingSlots.documents.any { slotDoc ->
+                val slotRoomId = slotDoc.getString(BookedSlotFields.ROOM_ID).orEmpty()
+                val slotCheckIn = runCatching {
+                    LocalDate.parse(slotDoc.getString(BookedSlotFields.CHECK_IN_DATE).orEmpty())
+                }.getOrNull() ?: return@any false
+                val slotCheckOut = runCatching {
+                    LocalDate.parse(slotDoc.getString(BookedSlotFields.CHECK_OUT_DATE).orEmpty())
+                }.getOrNull() ?: return@any false
+
+                (effectiveRoomId.isBlank() || slotRoomId.isBlank() || slotRoomId == effectiveRoomId) &&
+                    datesOverlap(checkIn, checkOut, slotCheckIn, slotCheckOut)
+            }
 
             if (hasOverlap) {
                 throw IllegalStateException(
@@ -488,15 +532,15 @@ class FirebaseStayEaseRepository(
             }
 
             val effectivePrice = roomPriceUsd ?: selectedRoom?.pricePerNightUsd ?: listing.pricePerNightUsd
-            val effectiveRoomId = selectedRoom?.id ?: roomId
             val effectiveRoomName = roomName.ifBlank { selectedRoom?.name ?: "Standard Room" }
             val nights = calculateNights(checkIn, checkOut)
             val totalUsd = nights * effectivePrice
-            val docRef = firestore.collection(FirebaseCollections.BOOKINGS).document()
-            val refCode = "SE-" + docRef.id.uppercase(Locale.US).take(6)
+            val bookingRef = firestore.collection(FirebaseCollections.BOOKINGS).document()
+            val slotRef = listingRef.collection(FirebaseCollections.BOOKED_SLOTS).document(bookingRef.id)
+            val refCode = "SE-" + bookingRef.id.uppercase(Locale.US).take(6)
 
             val booking = Booking(
-                id = docRef.id,
+                id = bookingRef.id,
                 referenceCode = refCode,
                 listingId = listing.id,
                 listingTitle = listing.title,
@@ -506,7 +550,7 @@ class FirebaseStayEaseRepository(
                 listingType = listing.type,
                 roomId = effectiveRoomId,
                 roomName = effectiveRoomName,
-                userId = currentUser?.id ?: "guest-${docRef.id.take(6)}",
+                userId = signedInUid,
                 guestName = resolvedGuestName,
                 guestEmail = resolvedGuestEmail,
                 guestPhone = guestPhone.trim(),
@@ -521,25 +565,39 @@ class FirebaseStayEaseRepository(
                 createdAtLabel = LocalDate.now().format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.US)),
             )
 
-            docRef.set(booking.toFirestoreMap()).await()
-            if (auth.currentUser == null) {
-                _bookings.update { current -> listOf(booking) + current }
-            }
+            val slotData = mapOf(
+                BookedSlotFields.ROOM_ID to effectiveRoomId,
+                BookedSlotFields.CHECK_IN_DATE to checkIn.toString(),
+                BookedSlotFields.CHECK_OUT_DATE to checkOut.toString(),
+                BookedSlotFields.STATUS to BookingStatus.CONFIRMED.name,
+            )
+
+            val batch = firestore.batch()
+            batch.set(bookingRef, booking.toFirestoreMap())
+            batch.set(slotRef, slotData)
+            batch.commit().await()
             booking
         }
     }
 
     override suspend fun cancelBooking(bookingId: String): Result<Unit> {
         return runCatching {
-            firestore.collection(FirebaseCollections.BOOKINGS)
-                .document(bookingId)
-                .update(BookingFields.STATUS, BookingStatus.CANCELLED.name)
-                .await()
-            if (auth.currentUser == null) {
-                _bookings.update { list ->
-                    list.map { if (it.id == bookingId) it.copy(status = BookingStatus.CANCELLED) else it }
+            val bookingRef = firestore.collection(FirebaseCollections.BOOKINGS).document(bookingId)
+            val listingId = _bookings.value.firstOrNull { it.id == bookingId }?.listingId
+                ?: bookingRef.get().await().getString(BookingFields.LISTING_ID)
+
+            val batch = firestore.batch()
+            batch.update(bookingRef, BookingFields.STATUS, BookingStatus.CANCELLED.name)
+            if (!listingId.isNullOrBlank()) {
+                val slotRef = firestore.collection(FirebaseCollections.LISTINGS)
+                    .document(listingId)
+                    .collection(FirebaseCollections.BOOKED_SLOTS)
+                    .document(bookingId)
+                if (slotRef.get().await().exists()) {
+                    batch.update(slotRef, BookedSlotFields.STATUS, BookingStatus.CANCELLED.name)
                 }
             }
+            batch.commit().await()
             Unit
         }
     }
@@ -670,14 +728,28 @@ class FirebaseStayEaseRepository(
         scope.cancel()
     }
 
+    private fun isConfiguredAdmin(firebaseUser: FirebaseUser): Boolean {
+        return firebaseUser.uid == ADMIN_UID ||
+            (firebaseUser.email.equals(ADMIN_EMAIL, ignoreCase = true) && firebaseUser.isEmailVerified)
+    }
+
     private suspend fun loadOrCreateUserProfile(firebaseUser: FirebaseUser): User {
         val userRef = firestore.collection(FirebaseCollections.USERS).document(firebaseUser.uid)
         val snap = userRef.get().await()
         val existing = snap.toUser()
+        val shouldBeAdmin = isConfiguredAdmin(firebaseUser)
         if (existing != null) {
-            _currentUser.value = existing
-            _savedListingIds.value = snap.toSavedListingIds()
-            return existing
+            val savedIds = snap.toSavedListingIds()
+            val effective = if (shouldBeAdmin && existing.role != UserRole.ADMIN) {
+                val promoted = existing.copy(role = UserRole.ADMIN)
+                userRef.set(promoted.toFirestoreMap(savedIds), SetOptions.merge()).await()
+                promoted
+            } else {
+                existing
+            }
+            _currentUser.value = effective
+            _savedListingIds.value = savedIds
+            return effective
         }
         val created = User(
             id = firebaseUser.uid,
@@ -686,7 +758,7 @@ class FirebaseStayEaseRepository(
                     ?.replaceFirstChar { it.uppercase() }
                 ?: "Traveller",
             email = firebaseUser.email.orEmpty(),
-            role = UserRole.TRAVELLER,
+            role = if (shouldBeAdmin) UserRole.ADMIN else UserRole.TRAVELLER,
             memberSince = LocalDate.now().year.toString(),
         )
         userRef.set(created.toFirestoreMap(), SetOptions.merge()).await()
@@ -712,6 +784,8 @@ class FirebaseStayEaseRepository(
 
     companion object {
         private const val TAG = "FirebaseStayEaseRepo"
+        private const val ADMIN_UID = "JpGCEs8ihVexWmGZw8BOcSeJNpt1"
+        private const val ADMIN_EMAIL = "pisethleang6@gmail.com"
         private const val DEMO_TRAVELLER_EMAIL = "traveller@stayease.kh"
         private const val DEMO_TRAVELLER_PASSWORD = "123456"
         private const val DEMO_ADMIN_EMAIL = "admin@stayease.kh"

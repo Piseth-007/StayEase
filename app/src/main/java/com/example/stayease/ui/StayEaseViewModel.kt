@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.stayease.data.StayEaseRepository
 import com.example.stayease.data.StayEaseRepositoryProvider
+import com.example.stayease.data.firebase.FirebaseStayEaseRepository
 import com.example.stayease.model.Booking
 import com.example.stayease.model.Listing
 import com.example.stayease.model.Review
@@ -278,6 +279,17 @@ class StayEaseViewModel(
         viewModelScope.launch {
             val result = repository.deleteListing(listingId)
             onResult(result)
+        }
+    }
+
+    fun seedStarterListingsIfEmpty(onResult: (Result<Int>) -> Unit = {}) {
+        viewModelScope.launch {
+            val firebaseRepo = repository as? FirebaseStayEaseRepository
+            if (firebaseRepo != null) {
+                onResult(firebaseRepo.seedInitialListingsIfEmpty())
+            } else {
+                onResult(Result.success(0))
+            }
         }
     }
 

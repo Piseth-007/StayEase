@@ -16,6 +16,7 @@ interface StayEaseRepository {
     val savedListingIds: StateFlow<Set<String>>
 
     suspend fun signIn(email: String, password: String): Result<User>
+    suspend fun signInWithGoogle(idToken: String): Result<User>
     suspend fun registerTraveller(name: String, email: String, password: String): Result<User>
     suspend fun signInDemo(role: UserRole): User
     suspend fun sendPasswordResetEmail(email: String): Result<Unit>
