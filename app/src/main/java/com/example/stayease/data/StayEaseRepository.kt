@@ -28,6 +28,12 @@ interface StayEaseRepository {
     fun signOut()
 
     fun getListingById(id: String): Listing?
+    fun isRoomAvailable(
+        listingId: String,
+        roomId: String,
+        checkIn: LocalDate,
+        checkOut: LocalDate,
+    ): Boolean
     fun isListingAvailable(
         listingId: String,
         checkIn: LocalDate,
@@ -49,6 +55,13 @@ interface StayEaseRepository {
         checkIn: LocalDate,
         checkOut: LocalDate,
         guestsCount: Int,
+        roomId: String = "",
+        roomName: String = "",
+        roomPriceUsd: Int? = null,
+        guestName: String? = null,
+        guestEmail: String? = null,
+        guestPhone: String = "",
+        specialRequests: String = "",
     ): Result<Booking>
 
     suspend fun cancelBooking(bookingId: String): Result<Unit>

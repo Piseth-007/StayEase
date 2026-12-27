@@ -34,14 +34,14 @@ class StayEaseViewModel(
         repository.currentUser,
     ) { all, user ->
         when {
-            user == null -> all
+            user == null -> all.filter { it.userId.startsWith("guest-") }
             user.role == UserRole.ADMIN -> all
             else -> all.filter { it.userId == user.id }
         }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = repository.bookings.value,
+        initialValue = emptyList(),
     )
 
     private val _cityQuery = MutableStateFlow("")
@@ -180,6 +180,14 @@ class StayEaseViewModel(
         _maxPriceUsd.value = price
     }
 
+    fun resetSearchFilters() {
+        _cityQuery.value = ""
+        _selectedCity.value = "All"
+        _selectedTypes.value = emptySet()
+        _maxPriceUsd.value = 300
+        _guestsCount.value = 2
+    }
+
     fun toggleSavedListing(listingId: String) {
         viewModelScope.launch {
             repository.toggleSavedListing(listingId)
@@ -206,11 +214,27 @@ class StayEaseViewModel(
         return repository.getListingById(listingId)
     }
 
+    fun isRoomAvailable(
+        listingId: String,
+        roomId: String,
+        checkIn: LocalDate = _checkInDate.value,
+        checkOut: LocalDate = _checkOutDate.value,
+    ): Boolean {
+        return repository.isRoomAvailable(listingId, roomId, checkIn, checkOut)
+    }
+
     fun createInstantBooking(
         listingId: String,
         checkIn: LocalDate,
         checkOut: LocalDate,
         guestsCount: Int,
+        roomId: String = "",
+        roomName: String = "",
+        roomPriceUsd: Int? = null,
+        guestName: String? = null,
+        guestEmail: String? = null,
+        guestPhone: String = "",
+        specialRequests: String = "",
         onResult: (Result<Booking>) -> Unit,
     ) {
         viewModelScope.launch {
@@ -219,6 +243,13 @@ class StayEaseViewModel(
                 checkIn = checkIn,
                 checkOut = checkOut,
                 guestsCount = guestsCount,
+                roomId = roomId,
+                roomName = roomName,
+                roomPriceUsd = roomPriceUsd,
+                guestName = guestName,
+                guestEmail = guestEmail,
+                guestPhone = guestPhone,
+                specialRequests = specialRequests,
             )
             onResult(result)
         }

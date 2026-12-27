@@ -79,11 +79,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.kotlinx.serialization.json)
 
-    // Firebase (Auth, Cloud Firestore, Cloud Storage)
+    // Firebase (Auth & Cloud Firestore — 100% free Spark plan; images use Cloudinary)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
-    implementation(libs.firebase.storage)
     implementation(libs.kotlinx.coroutines.play.services)
 
     // Local tests

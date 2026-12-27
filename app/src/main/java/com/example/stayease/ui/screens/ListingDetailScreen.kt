@@ -20,18 +20,25 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AirportShuttle
 import androidx.compose.material.icons.filled.Balcony
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Desk
 import androidx.compose.material.icons.filled.FreeBreakfast
 import androidx.compose.material.icons.filled.LocalParking
+import androidx.compose.material.icons.filled.Bed
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Pool
 import androidx.compose.material.icons.filled.RateReview
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material.icons.filled.SquareFoot
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Wifi
@@ -54,14 +61,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.stayease.R
 import com.example.stayease.data.MockStayEaseRepository
 import com.example.stayease.model.Listing
 import com.example.stayease.model.Review
+import com.example.stayease.model.RoomOption
+import com.example.stayease.model.calculateNights
+import com.example.stayease.ui.components.AppDatePickerDialog
 import com.example.stayease.ui.theme.BackgroundLight
+import com.example.stayease.ui.theme.CancelledRed
+import com.example.stayease.ui.theme.CancelledRedBg
 import com.example.stayease.ui.theme.ConfirmedGreen
 import com.example.stayease.ui.theme.ConfirmedGreenBg
 import com.example.stayease.ui.theme.CoralContainerLight
@@ -74,9 +88,12 @@ import com.example.stayease.ui.theme.OnNavyContainerLight
 import com.example.stayease.ui.theme.OutlineIvory
 import com.example.stayease.ui.theme.StarGold
 import com.example.stayease.ui.theme.StayCoral
+import com.example.stayease.ui.theme.StayCoralDeep
 import com.example.stayease.ui.theme.StayEaseTheme
 import com.example.stayease.ui.theme.StayNavy
 import com.example.stayease.ui.theme.SurfaceLight
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.launch
 
@@ -87,13 +104,34 @@ private val StayBackground = BackgroundLight
 fun ListingDetailScreen(
     listing: Listing,
     modifier: Modifier = Modifier,
+    checkInDate: LocalDate = LocalDate.now().plusDays(2),
+    checkOutDate: LocalDate = LocalDate.now().plusDays(4),
+    guestsCount: Int = 2,
+    bookedRoomIds: Set<String> = emptySet(),
+    onCheckInDateChanged: (LocalDate) -> Unit = {},
+    onCheckOutDateChanged: (LocalDate) -> Unit = {},
+    onIncrementGuests: () -> Unit = {},
+    onDecrementGuests: () -> Unit = {},
     onBackClick: () -> Unit = {},
     onAddReview: ((stars: Int, comment: String) -> Unit)? = null,
-    onBookNowClick: () -> Unit = {},
+    onSelectRoom: (RoomOption) -> Unit = {},
 ) {
     val context = LocalContext.current
     var userAddedReviews by remember(listing.id) { mutableStateOf<List<Review>>(emptyList()) }
     var showWriteReviewDialog by rememberSaveable { mutableStateOf(false) }
+    var showCheckInPicker by remember { mutableStateOf(false) }
+    var showCheckOutPicker by remember { mutableStateOf(false) }
+
+    val rooms = remember(listing) { listing.effectiveRooms }
+    val availableRooms = remember(rooms, listing.isAvailable, bookedRoomIds) {
+        if (!listing.isAvailable) emptyList()
+        else rooms.filter { it.isAvailable && it.id !in bookedRoomIds }
+    }
+    var selectedRoomId by remember(listing.id, bookedRoomIds) {
+        mutableStateOf(availableRooms.firstOrNull()?.id)
+    }
+    val selectedRoom = availableRooms.firstOrNull { it.id == selectedRoomId }
+        ?: availableRooms.firstOrNull()
 
     val allReviews = userAddedReviews + listing.reviews
     val averageRating = if (allReviews.isNotEmpty()) {
@@ -146,40 +184,57 @@ fun ListingDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
+                        if (selectedRoom != null) {
+                            Text(
+                                text = selectedRoom.name,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = StayCoralDeep,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
-                                text = "$${listing.pricePerNightUsd}",
-                                fontSize = 27.sp,
+                                text = "$${selectedRoom?.pricePerNightUsd ?: listing.pricePerNightUsd}",
+                                fontSize = 26.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = StayNavy
                             )
                             Text(
                                 text = " / night",
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 color = InkSecondary
                             )
                         }
                         Text(
-                            text = "Instant confirmation · No waiting",
+                            text = if (selectedRoom != null) {
+                                "Next: Complete guest info"
+                            } else {
+                                "No rooms currently available"
+                            },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = ConfirmedGreen
+                            color = if (selectedRoom != null) ConfirmedGreen else CancelledRed,
                         )
                     }
 
+                    Spacer(modifier = Modifier.width(12.dp))
+
                     Button(
-                        onClick = onBookNowClick,
+                        onClick = { selectedRoom?.let(onSelectRoom) },
+                        enabled = selectedRoom != null,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = StayCoral,
                             contentColor = Color.White,
                         ),
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.height(56.dp)
+                        modifier = Modifier.height(54.dp)
                     ) {
                         Text(
-                            "Book Now",
-                            fontSize = 17.sp,
+                            text = "Book Room",
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -453,9 +508,42 @@ fun ListingDetailScreen(
                 // Description
                 Text(
                     text = listing.description,
-                    fontSize = 17.sp,
-                    lineHeight = 27.sp,
-                    color = Color(0xFF333333)
+                    fontSize = 16.sp,
+                    lineHeight = 25.sp,
+                    color = InkPrimary.copy(alpha = 0.86f)
+                )
+
+                Spacer(Modifier.height(22.dp))
+
+                // Interactive Trip Dates & Guests Bar (lets users change dates even when coming from Home)
+                TripDatesAndGuestsCard(
+                    checkInDate = checkInDate,
+                    checkOutDate = checkOutDate,
+                    guestsCount = guestsCount,
+                    onCheckInClick = { showCheckInPicker = true },
+                    onCheckOutClick = { showCheckOutPicker = true },
+                    onIncrementGuests = onIncrementGuests,
+                    onDecrementGuests = onDecrementGuests,
+                )
+
+                Spacer(Modifier.height(22.dp))
+
+                // Available Rooms Section (Multi-Room Selection)
+                AvailableRoomsSection(
+                    rooms = rooms,
+                    propertyAvailable = listing.isAvailable,
+                    bookedRoomIds = bookedRoomIds,
+                    guestsCount = guestsCount,
+                    selectedRoomId = selectedRoom?.id,
+                    onHighlightRoom = { room ->
+                        if (listing.isAvailable && room.isAvailable && room.id !in bookedRoomIds) {
+                            selectedRoomId = room.id
+                        }
+                    },
+                    onChooseRoom = { room ->
+                        selectedRoomId = room.id
+                        onSelectRoom(room)
+                    },
                 )
 
                 Spacer(Modifier.height(26.dp))
@@ -549,6 +637,23 @@ fun ListingDetailScreen(
 
             }
         }
+    }
+
+    if (showCheckInPicker) {
+        AppDatePickerDialog(
+            initialDate = checkInDate,
+            onDateSelected = onCheckInDateChanged,
+            onDismiss = { showCheckInPicker = false },
+        )
+    }
+
+    if (showCheckOutPicker) {
+        AppDatePickerDialog(
+            initialDate = checkOutDate,
+            minDate = checkInDate.plusDays(1),
+            onDateSelected = onCheckOutDateChanged,
+            onDismiss = { showCheckOutPicker = false },
+        )
     }
 
     if (showWriteReviewDialog) {
@@ -1153,6 +1258,485 @@ private fun AmenityChip(name: String) {
                 fontWeight = FontWeight.Medium,
                 color = InkPrimary,
             )
+        }
+    }
+}
+
+@Composable
+private fun TripDatesAndGuestsCard(
+    checkInDate: LocalDate,
+    checkOutDate: LocalDate,
+    guestsCount: Int,
+    onCheckInClick: () -> Unit,
+    onCheckOutClick: () -> Unit,
+    onIncrementGuests: () -> Unit,
+    onDecrementGuests: () -> Unit,
+) {
+    val dateFmt = remember { DateTimeFormatter.ofPattern("dd MMM", Locale.US) }
+    val nights = calculateNights(checkInDate, checkOutDate)
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, OutlineIvory),
+        shadowElevation = 1.dp,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Your Stay Dates",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = InkPrimary,
+                )
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = NavyContainerLight,
+                ) {
+                    Text(
+                        text = "$nights ${if (nights == 1) "night" else "nights"}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = OnNavyContainerLight,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    onClick = onCheckInClick,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    color = BackgroundLight,
+                    border = BorderStroke(1.dp, OutlineIvory),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarToday,
+                            contentDescription = "Check-in date",
+                            tint = StayCoral,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Column {
+                            Text(
+                                text = "Check-in",
+                                fontSize = 10.sp,
+                                color = InkSecondary,
+                            )
+                            Text(
+                                text = checkInDate.format(dateFmt),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = InkPrimary,
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    onClick = onCheckOutClick,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    color = BackgroundLight,
+                    border = BorderStroke(1.dp, OutlineIvory),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarToday,
+                            contentDescription = "Check-out date",
+                            tint = StayNavy,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Column {
+                            Text(
+                                text = "Check-out",
+                                fontSize = 10.sp,
+                                color = InkSecondary,
+                            )
+                            Text(
+                                text = checkOutDate.format(dateFmt),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = InkPrimary,
+                            )
+                        }
+                    }
+                }
+
+                // Inline Guests Stepper
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = BackgroundLight,
+                    border = BorderStroke(1.dp, OutlineIvory),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Surface(
+                            onClick = onDecrementGuests,
+                            enabled = guestsCount > 1,
+                            modifier = Modifier.size(26.dp),
+                            shape = CircleShape,
+                            color = if (guestsCount > 1) Color.White else OutlineIvory.copy(alpha = 0.5f),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Remove,
+                                    contentDescription = "Decrease guests",
+                                    tint = if (guestsCount > 1) StayNavy else InkSecondary,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        }
+
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "$guestsCount",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = InkPrimary,
+                            )
+                            Text(
+                                text = if (guestsCount == 1) "guest" else "guests",
+                                fontSize = 9.sp,
+                                color = InkSecondary,
+                            )
+                        }
+
+                        Surface(
+                            onClick = onIncrementGuests,
+                            enabled = guestsCount < 10,
+                            modifier = Modifier.size(26.dp),
+                            shape = CircleShape,
+                            color = if (guestsCount < 10) StayNavy else OutlineIvory.copy(alpha = 0.5f),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Increase guests",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AvailableRoomsSection(
+    rooms: List<RoomOption>,
+    propertyAvailable: Boolean,
+    bookedRoomIds: Set<String>,
+    guestsCount: Int,
+    selectedRoomId: String?,
+    onHighlightRoom: (RoomOption) -> Unit,
+    onChooseRoom: (RoomOption) -> Unit,
+) {
+    val availableCount = if (!propertyAvailable) {
+        0
+    } else {
+        rooms.count { it.isAvailable && it.id !in bookedRoomIds }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text(
+                    text = "Available Rooms",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = InkPrimary,
+                )
+                Text(
+                    text = "Choose a room to continue to guest details",
+                    fontSize = 12.sp,
+                    color = InkSecondary,
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = if (availableCount > 0) ConfirmedGreenBg else CancelledRedBg,
+            ) {
+                Text(
+                    text = "$availableCount/${rooms.size} open",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (availableCount > 0) ConfirmedGreen else CancelledRed,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+        }
+
+        rooms.forEach { room ->
+            val isBookedForDates = room.id in bookedRoomIds
+            val isBookable = propertyAvailable && room.isAvailable && !isBookedForDates
+            val isSelected = room.id == selectedRoomId && isBookable
+            val unavailableLabel = when {
+                !propertyAvailable -> "Paused"
+                isBookedForDates -> "Booked"
+                else -> "Sold Out"
+            }
+
+            Surface(
+                onClick = { onHighlightRoom(room) },
+                enabled = isBookable,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = if (isSelected) Color(0xFFFFFAF8) else Color.White,
+                border = BorderStroke(
+                    width = if (isSelected) 1.8.dp else 1.dp,
+                    color = if (isSelected) StayCoral else OutlineIvory,
+                ),
+                shadowElevation = if (isSelected) 3.dp else 1.dp,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(84.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(NavyContainerLight),
+                        ) {
+                            AsyncImage(
+                                model = room.primaryPhoto ?: R.drawable.stay_room_city_view,
+                                contentDescription = room.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            if (!isBookable) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.56f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = unavailableLabel,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                    )
+                                }
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = room.name,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isBookable) InkPrimary else InkSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (isSelected) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = StayCoral,
+                                        modifier = Modifier.size(20.dp),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = "Selected room",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(13.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Bed,
+                                        contentDescription = null,
+                                        tint = InkSecondary,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Text(
+                                        text = room.bedConfig,
+                                        fontSize = 12.sp,
+                                        color = InkSecondary,
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.SquareFoot,
+                                        contentDescription = null,
+                                        tint = InkSecondary,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Text(
+                                        text = "${room.sizeSqm} m²",
+                                        fontSize = 12.sp,
+                                        color = InkSecondary,
+                                    )
+                                }
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.People,
+                                    contentDescription = null,
+                                    tint = if (room.maxGuests < guestsCount) StayCoralDeep else StayNavy,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = if (room.maxGuests < guestsCount) {
+                                        "Max ${room.maxGuests} guests (adjusted on booking)"
+                                    } else {
+                                        "Up to ${room.maxGuests} guests"
+                                    },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (room.maxGuests < guestsCount) StayCoralDeep else StayNavy,
+                                )
+                            }
+                        }
+                    }
+
+                    if (room.amenities.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            room.amenities.forEach { tag ->
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = BackgroundLight,
+                                ) {
+                                    Text(
+                                        text = tag,
+                                        fontSize = 11.sp,
+                                        color = InkPrimary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = OutlineIvory)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                text = "$${room.pricePerNightUsd}",
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isBookable) StayNavy else InkSecondary,
+                            )
+                            Text(
+                                text = " / night",
+                                fontSize = 12.sp,
+                                color = InkSecondary,
+                                modifier = Modifier.padding(bottom = 2.dp),
+                            )
+                        }
+
+                        if (isBookable) {
+                            Button(
+                                onClick = { onChooseRoom(room) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isSelected) StayCoral else StayNavy,
+                                    contentColor = Color.White,
+                                ),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            ) {
+                                Text(
+                                    text = "Select Room",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = CancelledRedBg,
+                            ) {
+                                Text(
+                                    text = if (isBookedForDates) "Booked for dates" else unavailableLabel,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CancelledRed,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

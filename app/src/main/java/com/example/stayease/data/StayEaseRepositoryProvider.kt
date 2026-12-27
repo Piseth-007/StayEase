@@ -37,7 +37,7 @@ object StayEaseRepositoryProvider {
 
             if (firebaseApp != null) {
                 activeRepository = runCatching {
-                    FirebaseStayEaseRepository()
+                    FirebaseStayEaseRepository(context = appContext)
                 }.onSuccess {
                     Log.i(TAG, "Connected to live Firebase repository (${firebaseApp.options.projectId}).")
                 }.onFailure { error ->

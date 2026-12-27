@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apartment
@@ -35,7 +36,6 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Hotel
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Luggage
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.Badge
@@ -63,11 +64,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -174,10 +177,11 @@ fun StayEaseWordmark(
 @Composable
 fun StayEaseTopHeader(
     userName: String,
-    activeTripsCount: Int,
-    onTripsClick: () -> Unit,
+    unreadNotificationsCount: Int,
+    onNotificationsClick: () -> Unit,
     onSignOutClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isSignedIn: Boolean = true,
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -199,7 +203,7 @@ fun StayEaseTopHeader(
                 Column {
                     StayEaseWordmark(fontSize = 23.sp, onDarkSurface = true)
                     Text(
-                        text = "Hello, $userName",
+                        text = if (isSignedIn) "Hello, $userName" else "Explore Cambodia stays",
                         fontSize = 13.sp,
                         color = Color.White.copy(alpha = 0.8f),
                     )
@@ -213,14 +217,14 @@ fun StayEaseTopHeader(
                 BadgedBox(
                     modifier = Modifier.padding(end = 4.dp),
                     badge = {
-                        if (activeTripsCount > 0) {
+                        if (unreadNotificationsCount > 0) {
                             Badge(
                                 containerColor = StayCoral,
                                 contentColor = Color.White,
                                 modifier = Modifier.border(1.5.dp, StayNavy, CircleShape),
                             ) {
                                 Text(
-                                    text = activeTripsCount.toString(),
+                                    text = unreadNotificationsCount.toString(),
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 11.sp,
@@ -231,15 +235,15 @@ fun StayEaseTopHeader(
                     },
                 ) {
                     Surface(
-                        onClick = onTripsClick,
+                        onClick = onNotificationsClick,
                         modifier = Modifier.size(42.dp),
                         shape = CircleShape,
                         color = Color.White.copy(alpha = 0.18f),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.Luggage,
-                                contentDescription = "My Trips",
+                                imageVector = Icons.Outlined.Notifications,
+                                contentDescription = "Notifications",
                                 tint = Color.White,
                                 modifier = Modifier.size(22.dp),
                             )
@@ -251,12 +255,16 @@ fun StayEaseTopHeader(
                     onClick = onSignOutClick,
                     modifier = Modifier.size(42.dp),
                     shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.18f),
+                    color = if (isSignedIn) Color.White.copy(alpha = 0.18f) else StayCoral,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.Logout,
-                            contentDescription = "Sign Out",
+                            imageVector = if (isSignedIn) {
+                                Icons.AutoMirrored.Outlined.Logout
+                            } else {
+                                Icons.AutoMirrored.Outlined.Login
+                            },
+                            contentDescription = if (isSignedIn) "Sign Out" else "Sign In",
                             tint = Color.White,
                             modifier = Modifier.size(21.dp),
                         )
@@ -621,21 +629,42 @@ fun ListingCardItem(
                     }
                 }
 
-                // Top-Left Pill Tag (Hotel / Homestay / Guesthouse)
-                Box(
+                // Top-Left Pill Tag (Hotel / Homestay / Guesthouse + Promo badge)
+                Row(
                     modifier = Modifier
                         .padding(12.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(NavyContainerLight)
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
                         .align(Alignment.TopStart),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = listing.type.label,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = OnNavyContainerLight,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(NavyContainerLight)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = listing.type.label,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = OnNavyContainerLight,
+                        )
+                    }
+                    if (listing.isPromotion) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(StayCoral)
+                                .padding(horizontal = 9.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = "-${listing.discountPercent}% OFF",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                            )
+                        }
+                    }
                 }
 
                 // Top-Right Save (Heart) Button
@@ -763,6 +792,7 @@ fun BookingCardItem(
     booking: Booking,
     onCancelClick: () -> Unit,
     modifier: Modifier = Modifier,
+    showGuestDetails: Boolean = false,
 ) {
     val dateDisplayFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy")
 
@@ -868,15 +898,26 @@ fun BookingCardItem(
                         text = booking.listingTitle,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.Black,
+                        color = InkPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
 
+                    if (booking.roomName.isNotBlank()) {
+                        Text(
+                            text = booking.roomName,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StayCoralDeep,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
                     Text(
                         text = "${booking.listingCity} · ${booking.guestsCount} guests",
                         fontSize = 12.sp,
-                        color = Color.Gray,
+                        color = InkSecondary,
                     )
 
                     Text(
@@ -885,6 +926,48 @@ fun BookingCardItem(
                         fontWeight = FontWeight.SemiBold,
                         color = InkPrimary,
                     )
+                }
+            }
+
+            if (showGuestDetails) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    color = NavyContainerLight.copy(alpha = 0.45f),
+                    border = BorderStroke(1.dp, OutlineIvory),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Text(
+                            text = "Guest: ${booking.guestName}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = InkPrimary,
+                        )
+                        val contactLine = listOfNotNull(
+                            booking.guestPhone.takeIf { it.isNotBlank() },
+                            booking.guestEmail.takeIf { it.isNotBlank() },
+                        ).joinToString(" · ")
+                        if (contactLine.isNotBlank()) {
+                            Text(
+                                text = contactLine,
+                                fontSize = 11.sp,
+                                color = InkSecondary,
+                            )
+                        }
+                        if (booking.specialRequests.isNotBlank()) {
+                            Text(
+                                text = booking.specialRequests,
+                                fontSize = 11.sp,
+                                color = OnNavyContainerLight,
+                                lineHeight = 15.sp,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -949,6 +1032,7 @@ fun FilterDialog(
     maxPrice: Int,
     onPriceChange: (Int) -> Unit,
     onDismiss: () -> Unit,
+    onApply: (() -> Unit)? = null,
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -973,10 +1057,10 @@ fun FilterDialog(
                         text = "Filter Stays",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.Black,
+                        color = InkPrimary,
                     )
                     IconButton(onClick = onDismiss) {
-                        Text("✕", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("✕", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = InkPrimary)
                     }
                 }
 
@@ -984,6 +1068,7 @@ fun FilterDialog(
                     text = "Stay Type",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
+                    color = InkPrimary,
                 )
 
                 StayType.entries.forEach { type ->
@@ -997,7 +1082,7 @@ fun FilterDialog(
                             checked = type in selectedTypes,
                             onCheckedChange = { onToggleType(type) },
                         )
-                        Text(text = type.label, fontSize = 14.sp)
+                        Text(text = type.label, fontSize = 14.sp, color = InkPrimary)
                     }
                 }
 
@@ -1005,6 +1090,7 @@ fun FilterDialog(
                     text = "Max Price per Night: $$maxPrice USD",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
+                    color = InkPrimary,
                 )
 
                 RangeSlider(
@@ -1015,10 +1101,13 @@ fun FilterDialog(
                 )
 
                 Button(
-                    onClick = onDismiss,
+                    onClick = {
+                        onDismiss()
+                        onApply?.invoke()
+                    },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = NavyPrimaryLight),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = StayCoral),
                 ) {
                     Text("Apply Filters", color = Color.White, fontWeight = FontWeight.Bold)
                 }
@@ -1036,9 +1125,20 @@ fun AppDatePickerDialog(
     initialDate: LocalDate,
     onDateSelected: (LocalDate) -> Unit,
     onDismiss: () -> Unit,
+    minDate: LocalDate = LocalDate.now(),
 ) {
+    val utcZone = ZoneId.of("UTC")
+    val minDateUtcMillis = remember(minDate) {
+        minDate.atStartOfDay(utcZone).toInstant().toEpochMilli()
+    }
+    val clampedInitial = if (initialDate.isBefore(minDate)) minDate else initialDate
     val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = initialDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        initialSelectedDateMillis = clampedInitial.atStartOfDay(utcZone).toInstant().toEpochMilli(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                return utcTimeMillis >= minDateUtcMillis
+            }
+        },
     )
 
     DatePickerDialog(
@@ -1048,7 +1148,7 @@ fun AppDatePickerDialog(
                 onClick = {
                     datePickerState.selectedDateMillis?.let { millis ->
                         val selectedDate = Instant.ofEpochMilli(millis)
-                            .atZone(ZoneId.systemDefault())
+                            .atZone(utcZone)
                             .toLocalDate()
                         onDateSelected(selectedDate)
                     }

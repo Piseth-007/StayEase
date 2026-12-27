@@ -1,12 +1,13 @@
 package com.example.stayease.data.firebase
 
+import android.content.Context
 import android.util.Log
-import androidx.core.net.toUri
 import com.example.stayease.data.MockStayEaseRepository
 import com.example.stayease.data.StayEaseRepository
+import com.example.stayease.data.cloudinary.CloudinaryConfig
+import com.example.stayease.data.cloudinary.CloudinaryImageUploader
 import com.example.stayease.data.firebase.FirebaseCollections.BookingFields
 import com.example.stayease.data.firebase.FirebaseCollections.ListingFields
-import com.example.stayease.data.firebase.FirebaseCollections.StoragePaths
 import com.example.stayease.data.firebase.FirebaseCollections.UserFields
 import com.example.stayease.data.firebase.FirebaseMappers.toBooking
 import com.example.stayease.data.firebase.FirebaseMappers.toFirestoreMap
@@ -33,8 +34,6 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.firestore
-import com.google.firebase.storage.FirebaseStorage
-import com.google.firebase.storage.storage
 import java.io.Closeable
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -52,13 +51,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
 /**
- * Production Firebase-backed [StayEaseRepository] using Firebase Authentication,
- * Cloud Firestore real-time listeners, and Firebase Cloud Storage for listing photos.
+ * Production Firebase-backed [StayEaseRepository] using Firebase Authentication
+ * and Cloud Firestore (free Spark plan) paired with free Cloudinary unsigned uploads
+ * for listing & room photos.
  */
 class FirebaseStayEaseRepository(
+    context: Context,
     private val auth: FirebaseAuth = Firebase.auth,
     private val firestore: FirebaseFirestore = Firebase.firestore,
-    private val storage: FirebaseStorage = Firebase.storage,
+    private val imageUploader: CloudinaryImageUploader = CloudinaryImageUploader(context.applicationContext),
 ) : StayEaseRepository, Closeable {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -302,6 +303,27 @@ class FirebaseStayEaseRepository(
         return _listings.value.firstOrNull { it.id == id }
     }
 
+    override fun isRoomAvailable(
+        listingId: String,
+        roomId: String,
+        checkIn: LocalDate,
+        checkOut: LocalDate,
+    ): Boolean {
+        if (!checkOut.isAfter(checkIn)) return false
+        val listing = getListingById(listingId) ?: return false
+        if (!listing.isAvailable) return false
+        val room = listing.effectiveRooms.firstOrNull { it.id == roomId } ?: return false
+        if (!room.isAvailable) return false
+
+        val hasOverlap = _bookings.value.any { booking ->
+            booking.listingId == listingId &&
+                booking.status == BookingStatus.CONFIRMED &&
+                (booking.roomId.isBlank() || booking.roomId == roomId) &&
+                datesOverlap(checkIn, checkOut, booking.checkInDate, booking.checkOutDate)
+        }
+        return !hasOverlap
+    }
+
     override fun isListingAvailable(
         listingId: String,
         checkIn: LocalDate,
@@ -311,12 +333,9 @@ class FirebaseStayEaseRepository(
         val listing = getListingById(listingId) ?: return false
         if (!listing.isAvailable) return false
 
-        val hasOverlap = _bookings.value.any { booking ->
-            booking.listingId == listingId &&
-                booking.status == BookingStatus.CONFIRMED &&
-                datesOverlap(checkIn, checkOut, booking.checkInDate, booking.checkOutDate)
+        return listing.availableRooms.any { room ->
+            isRoomAvailable(listingId, room.id, checkIn, checkOut)
         }
-        return !hasOverlap
     }
 
     override fun searchAvailableListings(filters: SearchFilters): List<Listing> {
@@ -325,13 +344,15 @@ class FirebaseStayEaseRepository(
             val matchesCityOrTitle = query.isEmpty() ||
                 listing.city.lowercase().contains(query) ||
                 listing.title.lowercase().contains(query)
-            val matchesGuests = listing.maxGuests >= filters.guests
-            val matchesPrice = listing.pricePerNightUsd <= filters.maxPriceUsd
             val matchesType = filters.selectedTypes.isEmpty() || listing.type in filters.selectedTypes
             val matchesRating = listing.rating >= filters.minRating
-            val matchesDates = isListingAvailable(listing.id, filters.checkInDate, filters.checkOutDate)
+            val hasMatchingRoom = listing.isAvailable && listing.availableRooms.any { room ->
+                room.maxGuests >= filters.guests &&
+                    room.pricePerNightUsd <= filters.maxPriceUsd &&
+                    isRoomAvailable(listing.id, room.id, filters.checkInDate, filters.checkOutDate)
+            }
 
-            matchesCityOrTitle && matchesGuests && matchesPrice && matchesType && matchesRating && matchesDates
+            matchesCityOrTitle && matchesType && matchesRating && hasMatchingRoom
         }.sortedByDescending { it.rating }
     }
 
@@ -412,26 +433,41 @@ class FirebaseStayEaseRepository(
         checkIn: LocalDate,
         checkOut: LocalDate,
         guestsCount: Int,
+        roomId: String,
+        roomName: String,
+        roomPriceUsd: Int?,
+        guestName: String?,
+        guestEmail: String?,
+        guestPhone: String,
+        specialRequests: String,
     ): Result<Booking> {
-        val user = _currentUser.value
-            ?: return Result.failure(IllegalStateException("Please sign in to complete a booking."))
+        val currentUser = _currentUser.value
+        val resolvedGuestName = guestName?.trim()?.takeIf { it.isNotBlank() }
+            ?: currentUser?.name
+            ?: return Result.failure(IllegalArgumentException("Please enter your full name."))
+        val resolvedGuestEmail = guestEmail?.trim()?.takeIf { it.isNotBlank() }
+            ?: currentUser?.email
+            ?: return Result.failure(IllegalArgumentException("Please enter your email address."))
+
         val listing = getListingById(listingId)
             ?: return Result.failure(IllegalArgumentException("Listing not found."))
+        val selectedRoom = listing.effectiveRooms.firstOrNull { it.id == roomId }
+            ?: listing.availableRooms.firstOrNull()
 
         if (!checkOut.isAfter(checkIn)) {
             return Result.failure(IllegalArgumentException("Check-out date must be after check-in date."))
         }
-        if (guestsCount > listing.maxGuests) {
+        val effectiveMaxGuests = selectedRoom?.maxGuests ?: listing.maxGuests
+        if (guestsCount > effectiveMaxGuests) {
             return Result.failure(
-                IllegalArgumentException("This stay accommodates up to ${listing.maxGuests} guests.")
+                IllegalArgumentException("This room accommodates up to $effectiveMaxGuests guests.")
             )
         }
-        if (!listing.isAvailable) {
-            return Result.failure(IllegalStateException("This stay is currently paused."))
+        if (!listing.isAvailable || (selectedRoom != null && !selectedRoom.isAvailable)) {
+            return Result.failure(IllegalStateException("This room is currently unavailable."))
         }
 
         return runCatching {
-            // Live server check for overlapping confirmed bookings on this listing
             val existingSnap = firestore.collection(FirebaseCollections.BOOKINGS)
                 .whereEqualTo(BookingFields.LISTING_ID, listingId)
                 .whereEqualTo(BookingFields.STATUS, BookingStatus.CONFIRMED.name)
@@ -440,16 +476,22 @@ class FirebaseStayEaseRepository(
 
             val hasOverlap = existingSnap.documents
                 .mapNotNull { it.toBooking() }
-                .any { datesOverlap(checkIn, checkOut, it.checkInDate, it.checkOutDate) }
+                .any { booking ->
+                    (roomId.isBlank() || booking.roomId.isBlank() || booking.roomId == roomId) &&
+                        datesOverlap(checkIn, checkOut, booking.checkInDate, booking.checkOutDate)
+                }
 
             if (hasOverlap) {
                 throw IllegalStateException(
-                    "Sorry, those dates are unavailable or already booked. Please choose different dates."
+                    "Sorry, those dates are already booked for this room. Please choose another room or dates."
                 )
             }
 
+            val effectivePrice = roomPriceUsd ?: selectedRoom?.pricePerNightUsd ?: listing.pricePerNightUsd
+            val effectiveRoomId = selectedRoom?.id ?: roomId
+            val effectiveRoomName = roomName.ifBlank { selectedRoom?.name ?: "Standard Room" }
             val nights = calculateNights(checkIn, checkOut)
-            val totalUsd = nights * listing.pricePerNightUsd
+            val totalUsd = nights * effectivePrice
             val docRef = firestore.collection(FirebaseCollections.BOOKINGS).document()
             val refCode = "SE-" + docRef.id.uppercase(Locale.US).take(6)
 
@@ -459,16 +501,20 @@ class FirebaseStayEaseRepository(
                 listingId = listing.id,
                 listingTitle = listing.title,
                 listingCity = listing.city,
-                listingPhotoUrl = listing.photoUrls.firstOrNull() ?: 0,
-                listingPhotoUri = listing.customPhotoUris.firstOrNull(),
+                listingPhotoUrl = selectedRoom?.photoResId?.takeIf { it != 0 } ?: listing.photoUrls.firstOrNull() ?: 0,
+                listingPhotoUri = selectedRoom?.photoUri ?: listing.customPhotoUris.firstOrNull(),
                 listingType = listing.type,
-                userId = user.id,
-                guestName = user.name,
-                guestEmail = user.email,
+                roomId = effectiveRoomId,
+                roomName = effectiveRoomName,
+                userId = currentUser?.id ?: "guest-${docRef.id.take(6)}",
+                guestName = resolvedGuestName,
+                guestEmail = resolvedGuestEmail,
+                guestPhone = guestPhone.trim(),
+                specialRequests = specialRequests.trim(),
                 checkInDate = checkIn,
                 checkOutDate = checkOut,
                 guestsCount = guestsCount,
-                pricePerNightUsd = listing.pricePerNightUsd,
+                pricePerNightUsd = effectivePrice,
                 totalNights = nights,
                 totalPriceUsd = totalUsd,
                 status = BookingStatus.CONFIRMED,
@@ -476,6 +522,9 @@ class FirebaseStayEaseRepository(
             )
 
             docRef.set(booking.toFirestoreMap()).await()
+            if (auth.currentUser == null) {
+                _bookings.update { current -> listOf(booking) + current }
+            }
             booking
         }
     }
@@ -486,12 +535,17 @@ class FirebaseStayEaseRepository(
                 .document(bookingId)
                 .update(BookingFields.STATUS, BookingStatus.CANCELLED.name)
                 .await()
+            if (auth.currentUser == null) {
+                _bookings.update { list ->
+                    list.map { if (it.id == bookingId) it.copy(status = BookingStatus.CANCELLED) else it }
+                }
+            }
             Unit
         }
     }
 
     // -------------------------------------------------------------------------
-    // Admin / Host Listing Management (+ Cloud Storage Photo Upload)
+    // Admin Listing Management (+ Free Cloudinary Image Upload)
     // -------------------------------------------------------------------------
 
     override suspend fun saveListing(listing: Listing): Result<Listing> {
@@ -510,15 +564,33 @@ class FirebaseStayEaseRepository(
                 firestore.collection(FirebaseCollections.LISTINGS).document(listing.id)
             }
 
-            // Upload any newly selected local content:// photos to Firebase Storage
+            // Upload any newly selected local content:// photos to Cloudinary (deduplicated per save)
+            val uploadedCache = mutableMapOf<String, String>()
             val resolvedPhotoUrls = uploadLocalPhotos(
                 listingId = docRef.id,
                 photoUris = listing.customPhotoUris,
+                cache = uploadedCache,
             )
+
+            // Upload any local room-level photos as well
+            val resolvedRooms = listing.rooms.map { room ->
+                val uri = room.photoUri
+                if (!uri.isNullOrBlank()) {
+                    val uploaded = uploadLocalPhotos(
+                        listingId = docRef.id,
+                        photoUris = listOf(uri),
+                        cache = uploadedCache,
+                    ).firstOrNull()
+                    room.copy(photoUri = uploaded ?: uri)
+                } else {
+                    room
+                }
+            }
 
             val normalized = listing.copy(
                 id = docRef.id,
                 customPhotoUris = resolvedPhotoUrls,
+                rooms = resolvedRooms,
             )
 
             docRef.set(
@@ -625,17 +697,15 @@ class FirebaseStayEaseRepository(
     private suspend fun uploadLocalPhotos(
         listingId: String,
         photoUris: List<String>,
+        cache: MutableMap<String, String>,
     ): List<String> {
+        val folder = CloudinaryConfig.listingFolder(listingId)
         return photoUris.map { rawUri ->
-            if (rawUri.startsWith("http://", ignoreCase = true) ||
-                rawUri.startsWith("https://", ignoreCase = true)
-            ) {
-                rawUri
-            } else {
-                val fileName = "${UUID.randomUUID()}.jpg"
-                val ref = storage.reference.child(StoragePaths.listingPhoto(listingId, fileName))
-                ref.putFile(rawUri.toUri()).await()
-                ref.downloadUrl.await().toString()
+            cache[rawUri] ?: imageUploader.uploadImageIfLocal(
+                rawUri = rawUri,
+                folder = folder,
+            ).also { uploadedUrl ->
+                cache[rawUri] = uploadedUrl
             }
         }
     }
@@ -643,7 +713,7 @@ class FirebaseStayEaseRepository(
     companion object {
         private const val TAG = "FirebaseStayEaseRepo"
         private const val DEMO_TRAVELLER_EMAIL = "traveller@stayease.kh"
-        private const val DEMO_TRAVELLER_PASSWORD = "password123"
+        private const val DEMO_TRAVELLER_PASSWORD = "123456"
         private const val DEMO_ADMIN_EMAIL = "admin@stayease.kh"
         private const val DEMO_ADMIN_PASSWORD = "admin123"
     }

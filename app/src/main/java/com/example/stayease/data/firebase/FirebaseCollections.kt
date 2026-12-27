@@ -40,8 +40,25 @@ object FirebaseCollections {
         const val HOST_NAME = "hostName"
         const val HOST_ID = "hostId"
         const val REVIEWS = "reviews"
+        const val ROOMS = "rooms"
+        const val IS_FEATURED = "isFeatured"
+        const val IS_NEW = "isNew"
+        const val DISCOUNT_PERCENT = "discountPercent"
         const val CREATED_AT = "createdAt"
         const val UPDATED_AT = "updatedAt"
+    }
+
+    object RoomFields {
+        const val ID = "id"
+        const val NAME = "name"
+        const val BED_CONFIG = "bedConfig"
+        const val MAX_GUESTS = "maxGuests"
+        const val SIZE_SQM = "sizeSqm"
+        const val PRICE_PER_NIGHT_USD = "pricePerNightUsd"
+        const val AMENITIES = "amenities"
+        const val PHOTO_URL = "photoUrl"
+        const val PRESET_PHOTO_NAME = "presetPhotoName"
+        const val IS_AVAILABLE = "isAvailable"
     }
 
     object ReviewFields {
@@ -61,9 +78,13 @@ object FirebaseCollections {
         const val LISTING_PHOTO_URL = "listingPhotoUrl"
         const val LISTING_PRESET_PHOTO_NAME = "listingPresetPhotoName"
         const val LISTING_TYPE = "listingType"
+        const val ROOM_ID = "roomId"
+        const val ROOM_NAME = "roomName"
         const val USER_ID = "userId"
         const val GUEST_NAME = "guestName"
         const val GUEST_EMAIL = "guestEmail"
+        const val GUEST_PHONE = "guestPhone"
+        const val SPECIAL_REQUESTS = "specialRequests"
         const val CHECK_IN_DATE = "checkInDate"
         const val CHECK_OUT_DATE = "checkOutDate"
         const val GUESTS_COUNT = "guestsCount"
@@ -73,11 +94,5 @@ object FirebaseCollections {
         const val STATUS = "status"
         const val CREATED_AT_LABEL = "createdAtLabel"
         const val CREATED_AT = "createdAt"
-    }
-
-    object StoragePaths {
-        fun listingPhoto(listingId: String, fileName: String): String {
-            return "listings/$listingId/$fileName"
-        }
     }
 }

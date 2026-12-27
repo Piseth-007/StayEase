@@ -74,12 +74,26 @@ fun BookingConfirmScreen(
     checkOut: LocalDate,
     guests: Int,
     modifier: Modifier = Modifier,
+    roomId: String = "",
+    roomName: String = "",
+    roomPriceUsd: Int? = null,
+    guestName: String = "",
+    guestEmail: String = "",
+    guestPhone: String = "",
+    specialRequests: String = "",
     viewModel: StayEaseViewModel = viewModel(),
     onBack: () -> Unit = {},
     onViewTrips: () -> Unit = {},
+    onDone: () -> Unit = onBack,
     initialConfirmedBooking: Booking? = null,
 ) {
     val listing = remember(listingId) { viewModel.getListingById(listingId) }
+    val selectedRoom = remember(listing, roomId) {
+        listing?.effectiveRooms?.firstOrNull { it.id == roomId }
+            ?: listing?.availableRooms?.firstOrNull()
+    }
+    val effectiveRoomName = roomName.ifBlank { selectedRoom?.name ?: "Standard Room" }
+    val effectivePriceUsd = roomPriceUsd ?: selectedRoom?.pricePerNightUsd ?: listing?.pricePerNightUsd ?: 0
 
     var isBooking by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -117,7 +131,7 @@ fun BookingConfirmScreen(
                     val booking = confirmedBooking
                     if (booking == null) {
                         ReviewBottomBar(
-                            totalUsd = calculateNights(checkIn, checkOut) * listing.pricePerNightUsd,
+                            totalUsd = calculateNights(checkIn, checkOut) * effectivePriceUsd,
                             isBooking = isBooking,
                             onConfirm = {
                                 if (isBooking) return@ReviewBottomBar // ignore double taps
@@ -128,6 +142,13 @@ fun BookingConfirmScreen(
                                     checkIn = checkIn,
                                     checkOut = checkOut,
                                     guestsCount = guests,
+                                    roomId = selectedRoom?.id ?: roomId,
+                                    roomName = effectiveRoomName,
+                                    roomPriceUsd = effectivePriceUsd,
+                                    guestName = guestName.takeIf { it.isNotBlank() },
+                                    guestEmail = guestEmail.takeIf { it.isNotBlank() },
+                                    guestPhone = guestPhone,
+                                    specialRequests = specialRequests,
                                 ) { result ->
                                     isBooking = false
                                     result
@@ -139,7 +160,7 @@ fun BookingConfirmScreen(
                             },
                         )
                     } else {
-                        SuccessBottomBar(onViewTrips = onViewTrips, onDone = onBack)
+                        SuccessBottomBar(onViewTrips = onViewTrips, onDone = onDone)
                     }
                 }
             }
@@ -151,6 +172,15 @@ fun BookingConfirmScreen(
                 confirmedBooking != null -> SuccessContent(booking = confirmedBooking!!)
                 else -> ReviewContent(
                     listing = listing,
+                    roomName = effectiveRoomName,
+                    pricePerNightUsd = effectivePriceUsd,
+                    roomMaxGuests = selectedRoom?.maxGuests ?: listing.maxGuests,
+                    roomPhotoResId = selectedRoom?.photoResId?.takeIf { it != 0 } ?: listing.photoUrls.firstOrNull() ?: 0,
+                    roomPhotoUri = selectedRoom?.photoUri ?: listing.customPhotoUris.firstOrNull(),
+                    guestName = guestName,
+                    guestEmail = guestEmail,
+                    guestPhone = guestPhone,
+                    specialRequests = specialRequests,
                     checkIn = checkIn,
                     checkOut = checkOut,
                     guests = guests,
@@ -164,13 +194,22 @@ fun BookingConfirmScreen(
 @Composable
 private fun ReviewContent(
     listing: Listing,
+    roomName: String,
+    pricePerNightUsd: Int,
+    roomMaxGuests: Int,
+    roomPhotoResId: Int,
+    roomPhotoUri: String?,
+    guestName: String,
+    guestEmail: String,
+    guestPhone: String,
+    specialRequests: String,
     checkIn: LocalDate,
     checkOut: LocalDate,
     guests: Int,
     errorMessage: String?,
 ) {
     val nights = calculateNights(checkIn, checkOut)
-    val total = nights * listing.pricePerNightUsd
+    val total = nights * pricePerNightUsd
 
     Column(
         modifier = Modifier
@@ -179,7 +218,7 @@ private fun ReviewContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // Listing summary
+        // Listing & Selected Room summary
         Card(
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -187,9 +226,9 @@ private fun ReviewContent(
         ) {
             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 ListingPhoto(
-                    photoResId = listing.photoUrls.firstOrNull() ?: 0,
-                    photoUri = listing.customPhotoUris.firstOrNull(),
-                    title = listing.title,
+                    photoResId = roomPhotoResId,
+                    photoUri = roomPhotoUri,
+                    title = roomName,
                     stayType = listing.type,
                     modifier = Modifier.size(84.dp).clip(RoundedCornerShape(12.dp)),
                 )
@@ -198,8 +237,31 @@ private fun ReviewContent(
                     Spacer(Modifier.height(6.dp))
                     Text(listing.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        listing.city,
+                        roomName,
                         style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = StayCoral,
+                    )
+                    Text(
+                        listing.city,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        // Guest Details card
+        if (guestName.isNotBlank() || guestEmail.isNotBlank() || guestPhone.isNotBlank()) {
+            SectionCard(title = "Guest details") {
+                if (guestName.isNotBlank()) DetailRow("Full name", guestName)
+                if (guestEmail.isNotBlank()) DetailRow("Email", guestEmail)
+                if (guestPhone.isNotBlank()) DetailRow("Phone", guestPhone)
+                if (specialRequests.isNotBlank()) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    Text(
+                        text = specialRequests,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -208,15 +270,16 @@ private fun ReviewContent(
 
         // Trip details
         SectionCard(title = "Your trip") {
+            DetailRow("Room", roomName)
             DetailRow("Check-in", checkIn.format(DateFormat))
             DetailRow("Check-out", checkOut.format(DateFormat))
             DetailRow("Nights", nights.toString())
-            DetailRow("Guests", "$guests (max ${listing.maxGuests})")
+            DetailRow("Guests", "$guests (max $roomMaxGuests)")
         }
 
         // Price breakdown
         SectionCard(title = "Price details") {
-            DetailRow("$${listing.pricePerNightUsd} x $nights night${if (nights > 1) "s" else ""}", "$$total")
+            DetailRow("$$pricePerNightUsd x $nights night${if (nights > 1) "s" else ""}", "$$total")
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             DetailRow("Total (USD)", "$$total", emphasize = true)
         }
@@ -325,6 +388,13 @@ private fun SuccessContent(booking: Booking) {
         }
 
         SectionCard(title = booking.listingTitle) {
+            if (booking.roomName.isNotBlank()) {
+                DetailRow("Room", booking.roomName)
+            }
+            DetailRow("Guest", booking.guestName)
+            if (booking.guestPhone.isNotBlank()) {
+                DetailRow("Phone", booking.guestPhone)
+            }
             DetailRow("City", booking.listingCity)
             DetailRow("Check-in", booking.checkInDate.format(DateFormat))
             DetailRow("Check-out", booking.checkOutDate.format(DateFormat))

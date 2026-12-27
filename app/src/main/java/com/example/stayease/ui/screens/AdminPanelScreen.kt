@@ -53,12 +53,15 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Cottage
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Hotel
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
@@ -75,12 +78,15 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -88,7 +94,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -115,6 +123,7 @@ import com.example.stayease.R
 import com.example.stayease.model.Booking
 import com.example.stayease.model.BookingStatus
 import com.example.stayease.model.Listing
+import com.example.stayease.model.RoomOption
 import com.example.stayease.model.StayType
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.BookingCardItem
@@ -167,6 +176,12 @@ fun AdminPanelScreen(
     var selectedTabIndex by remember { mutableIntStateOf(initialTabIndex) }
     var editingListing by remember { mutableStateOf<Listing?>(null) }
     var showListingDialog by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
+    var listingToDelete by remember { mutableStateOf<Listing?>(null) }
+    var bookingToCancel by remember { mutableStateOf<Booking?>(null) }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     val availableCount = listings.count { it.isAvailable }
     val confirmedBookings = bookings.filter { it.status == BookingStatus.CONFIRMED }
@@ -175,6 +190,7 @@ fun AdminPanelScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = BackgroundLight,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -375,24 +391,44 @@ fun AdminPanelScreen(
                                 },
                                 onEditClick = {
                                     editingListing = item
+                                    saveError = null
                                     showListingDialog = true
+                                },
+                                onDeleteClick = {
+                                    listingToDelete = item
                                 },
                             )
                         }
                     }
                 }
                 1 -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
-                    ) {
-                        items(bookings, key = { it.id }) { booking ->
-                            BookingCardItem(
-                                booking = booking,
-                                onCancelClick = {
-                                    viewModel.cancelBooking(booking.id)
-                                },
+                    if (bookings.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "No guest bookings yet.",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = InkSecondary,
                             )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+                        ) {
+                            items(bookings, key = { it.id }) { booking ->
+                                BookingCardItem(
+                                    booking = booking,
+                                    showGuestDetails = true,
+                                    onCancelClick = {
+                                        bookingToCancel = booking
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -406,15 +442,134 @@ fun AdminPanelScreen(
         }
     }
 
+    bookingToCancel?.let { booking ->
+        AlertDialog(
+            onDismissRequest = { bookingToCancel = null },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(16.dp),
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = "Cancel booking",
+                    tint = CancelledRed,
+                    modifier = Modifier.size(28.dp),
+                )
+            },
+            title = {
+                Text(
+                    text = "Cancel Guest Booking?",
+                    fontWeight = FontWeight.Bold,
+                    color = InkPrimary,
+                )
+            },
+            text = {
+                Text(
+                    text = "Cancel ${booking.guestName}'s reservation at ${booking.listingTitle} (${booking.roomName.ifBlank { "Room" }}, Ref: ${booking.referenceCode})?",
+                    color = InkSecondary,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.cancelBooking(booking.id)
+                        bookingToCancel = null
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar("Booking ${booking.referenceCode} cancelled.")
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = CancelledRed),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Text("Cancel Booking", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { bookingToCancel = null }) {
+                    Text("Keep", color = NavyPrimaryLight, fontWeight = FontWeight.SemiBold)
+                }
+            },
+        )
+    }
+
+    listingToDelete?.let { listing ->
+        AlertDialog(
+            onDismissRequest = { listingToDelete = null },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(16.dp),
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.DeleteOutline,
+                    contentDescription = "Delete property",
+                    tint = CancelledRed,
+                    modifier = Modifier.size(28.dp),
+                )
+            },
+            title = {
+                Text(
+                    text = "Delete Property?",
+                    fontWeight = FontWeight.Bold,
+                    color = InkPrimary,
+                )
+            },
+            text = {
+                Text(
+                    text = "Remove \"${listing.title}\" and all ${listing.effectiveRooms.size} room options from StayEase? This cannot be undone.",
+                    color = InkSecondary,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val deletedTitle = listing.title
+                        listingToDelete = null
+                        viewModel.deleteListing(listing.id) { result ->
+                            coroutineScope.launch {
+                                if (result.isSuccess) {
+                                    snackbarHostState.showSnackbar("Deleted \"$deletedTitle\".")
+                                } else {
+                                    snackbarHostState.showSnackbar(
+                                        result.exceptionOrNull()?.message ?: "Failed to delete listing."
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = CancelledRed),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Text("Delete", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { listingToDelete = null }) {
+                    Text("Cancel", color = NavyPrimaryLight, fontWeight = FontWeight.SemiBold)
+                }
+            },
+        )
+    }
+
     if (showListingDialog) {
         ListingEditorDialog(
             initial = editingListing,
             defaultHostName = currentUser?.name?.takeIf { it.isNotBlank() } ?: "StayEase Host",
-            onDismiss = { showListingDialog = false },
+            externalError = saveError,
+            onClearExternalError = { saveError = null },
+            onDismiss = {
+                saveError = null
+                showListingDialog = false
+            },
             onSave = { updated ->
+                saveError = null
                 viewModel.saveListing(updated) { result ->
                     if (result.isSuccess) {
                         showListingDialog = false
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(
+                                if (editingListing == null) "Published \"${updated.title}\"." else "Saved changes to \"${updated.title}\"."
+                            )
+                        }
+                    } else {
+                        saveError = result.exceptionOrNull()?.message ?: "Could not save property. Please try again."
                     }
                 }
             },
@@ -1197,6 +1352,7 @@ private fun AdminListingCard(
     onToggleAvailability: (Boolean) -> Unit,
     onPreviewClick: () -> Unit,
     onEditClick: () -> Unit,
+    onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val icon: ImageVector = when (listing.type) {
@@ -1289,17 +1445,50 @@ private fun AdminListingCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = NavyContainerLight,
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = listing.type.label,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = OnNavyContainerLight,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = NavyContainerLight,
+                        ) {
+                            Text(
+                                text = listing.type.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = OnNavyContainerLight,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                            )
+                        }
+                        if (listing.isPromotion) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = StayCoral,
+                            ) {
+                                Text(
+                                    text = "-${listing.discountPercent}%",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
+                        if (listing.isFeatured) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = ConfirmedGreenBg,
+                            ) {
+                                Text(
+                                    text = "Featured",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ConfirmedGreen,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
                     }
 
                     Text(
@@ -1312,7 +1501,7 @@ private fun AdminListingCard(
                     )
 
                     Text(
-                        text = "${listing.city} · $${listing.pricePerNightUsd}/night · ${listing.maxGuests} guests",
+                        text = "${listing.city} · From $${listing.pricePerNightUsd}/night · ${listing.availableRooms.size}/${listing.effectiveRooms.size} rooms",
                         style = MaterialTheme.typography.bodySmall,
                         color = OnSurfaceVariantLight,
                         maxLines = 1,
@@ -1343,7 +1532,7 @@ private fun AdminListingCard(
                             uncheckedTrackColor = SurfaceVariantLight,
                         ),
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = if (listing.isAvailable) "Bookable" else "Paused",
                         style = MaterialTheme.typography.bodyMedium,
@@ -1352,12 +1541,15 @@ private fun AdminListingCard(
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     OutlinedButton(
                         onClick = onPreviewClick,
                         shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(1.dp, OutlineIvory),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = NavyPrimaryLight,
                         ),
@@ -1368,7 +1560,7 @@ private fun AdminListingCard(
                             modifier = Modifier.size(16.dp),
                             tint = NavyPrimaryLight,
                         )
-                        Spacer(modifier = Modifier.width(5.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "Preview",
                             style = MaterialTheme.typography.labelLarge,
@@ -1380,7 +1572,7 @@ private fun AdminListingCard(
                         onClick = onEditClick,
                         shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(1.dp, OutlineIvory),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = OnSlateContainerLight,
                         ),
@@ -1391,11 +1583,23 @@ private fun AdminListingCard(
                             modifier = Modifier.size(16.dp),
                             tint = OnSurfaceVariantLight,
                         )
-                        Spacer(modifier = Modifier.width(5.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "Edit",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Medium,
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onDeleteClick,
+                        modifier = Modifier.size(38.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = "Delete property",
+                            tint = CancelledRed,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
@@ -1448,6 +1652,8 @@ private val PresetCancellationPolicies = listOf(
 private fun ListingEditorDialog(
     initial: Listing?,
     defaultHostName: String = "StayEase Host",
+    externalError: String? = null,
+    onClearExternalError: () -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (Listing) -> Unit,
 ) {
@@ -1461,6 +1667,8 @@ private fun ListingEditorDialog(
         ListingEditorContent(
             initial = initial,
             defaultHostName = defaultHostName,
+            externalError = externalError,
+            onClearExternalError = onClearExternalError,
             onDismiss = onDismiss,
             onSave = onSave,
         )
@@ -1472,6 +1680,8 @@ private fun ListingEditorDialog(
 private fun ListingEditorContent(
     initial: Listing?,
     defaultHostName: String = "StayEase Host",
+    externalError: String? = null,
+    onClearExternalError: () -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (Listing) -> Unit,
 ) {
@@ -1480,9 +1690,12 @@ private fun ListingEditorContent(
     var title by remember(initial) { mutableStateOf(initial?.title.orEmpty()) }
     var hostName by remember(initial) { mutableStateOf(initial?.hostName ?: defaultHostName) }
     var selectedType by remember(initial) { mutableStateOf(initial?.type ?: StayType.HOTEL) }
-    var priceText by remember(initial) { mutableStateOf((initial?.pricePerNightUsd ?: 45).toString()) }
-    var guestsText by remember(initial) { mutableStateOf((initial?.maxGuests ?: 2).toString()) }
     var isAvailable by remember(initial) { mutableStateOf(initial?.isAvailable ?: true) }
+    var isFeatured by remember(initial) { mutableStateOf(initial?.isFeatured ?: false) }
+    var isNew by remember(initial) { mutableStateOf(initial?.isNew ?: (initial == null)) }
+    var discountPercentText by remember(initial) {
+        mutableStateOf((initial?.discountPercent ?: 0).takeIf { it > 0 }?.toString().orEmpty())
+    }
     var description by remember(initial) {
         mutableStateOf(
             initial?.description
@@ -1512,8 +1725,34 @@ private fun ListingEditorContent(
 
     var selectedResIds by remember(initial) { mutableStateOf(initial?.photoUrls.orEmpty()) }
     var selectedUris by remember(initial) { mutableStateOf(initial?.customPhotoUris.orEmpty()) }
+    var roomsList by remember(initial) {
+        mutableStateOf(
+            initial?.effectiveRooms?.takeIf { it.isNotEmpty() }
+                ?: listOf(
+                    RoomOption(
+                        id = "room-${System.currentTimeMillis()}",
+                        name = "Deluxe Room",
+                        bedConfig = "1 King Bed",
+                        maxGuests = initial?.maxGuests ?: 2,
+                        sizeSqm = 30,
+                        pricePerNightUsd = initial?.pricePerNightUsd ?: 45,
+                        isAvailable = true,
+                    )
+                )
+        )
+    }
+    var editingRoomId by remember { mutableStateOf<String?>(null) }
+    var roomFormName by remember { mutableStateOf("") }
+    var roomFormBed by remember { mutableStateOf("1 King Bed") }
+    var roomFormPrice by remember { mutableStateOf("55") }
+    var roomFormGuests by remember { mutableStateOf("2") }
+    var roomFormSizeSqm by remember { mutableStateOf("32") }
     var showPresetPicker by remember { mutableStateOf(false) }
     var validationError by remember { mutableStateOf<String?>(null) }
+
+    val displayedError = validationError ?: externalError
+    val computedStartingPrice = roomsList.minOfOrNull { it.pricePerNightUsd } ?: 45
+    val computedMaxGuests = roomsList.maxOfOrNull { it.maxGuests } ?: 2
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 8),
@@ -1548,6 +1787,15 @@ private fun ListingEditorContent(
         unfocusedContainerColor = Color.White,
     )
 
+    fun clearRoomForm() {
+        editingRoomId = null
+        roomFormName = ""
+        roomFormBed = "1 King Bed"
+        roomFormPrice = "55"
+        roomFormGuests = "2"
+        roomFormSizeSqm = "32"
+    }
+
     fun submitListing() {
         val cleanTitle = title.trim()
         val cleanCity = city.trim()
@@ -1555,10 +1803,9 @@ private fun ListingEditorContent(
         val cleanHost = hostName.trim().ifBlank { defaultHostName }
         val cleanDesc = description.trim()
         val cleanPolicy = cancellationPolicy.trim().ifBlank { PresetCancellationPolicies.first().second }
-        val parsedPrice = priceText.toIntOrNull()
-        val parsedGuests = guestsText.toIntOrNull()
         val parsedLat = latitudeText.trim().toDoubleOrNull()
         val parsedLng = longitudeText.trim().toDoubleOrNull()
+        val parsedDiscount = (discountPercentText.toIntOrNull() ?: 0).coerceIn(0, 80)
 
         when {
             cleanTitle.isBlank() -> {
@@ -1569,16 +1816,16 @@ private fun ListingEditorContent(
                 validationError = "Please enter a city."
                 return
             }
-            parsedPrice == null || parsedPrice <= 0 -> {
-                validationError = "Price per night must be greater than $0."
+            roomsList.isEmpty() -> {
+                validationError = "Please add at least one room option for this property."
                 return
             }
-            parsedGuests == null || parsedGuests !in 1..20 -> {
-                validationError = "Max guests must be between 1 and 20."
+            roomsList.any { it.pricePerNightUsd <= 0 } -> {
+                validationError = "All rooms must have a price greater than $0."
                 return
             }
             cleanDesc.isBlank() -> {
-                validationError = "Please add a room description so guests know what to expect."
+                validationError = "Please add a property description so guests know what to expect."
                 return
             }
             parsedLat == null || parsedLat !in -90.0..90.0 || parsedLng == null || parsedLng !in -180.0..180.0 -> {
@@ -1593,6 +1840,9 @@ private fun ListingEditorContent(
             .distinct()
             .ifEmpty { listOf("Free Wi-Fi") }
 
+        val startingPrice = roomsList.minOfOrNull { it.pricePerNightUsd } ?: 45
+        val highestMaxGuests = roomsList.maxOfOrNull { it.maxGuests } ?: 2
+
         val listing = (initial ?: Listing(
             id = "",
             title = cleanTitle,
@@ -1601,8 +1851,8 @@ private fun ListingEditorContent(
             address = cleanAddress,
             latitude = parsedLat,
             longitude = parsedLng,
-            pricePerNightUsd = parsedPrice,
-            maxGuests = parsedGuests,
+            pricePerNightUsd = startingPrice,
+            maxGuests = highestMaxGuests,
             rating = 4.8,
             description = cleanDesc,
             amenities = finalAmenities,
@@ -1611,6 +1861,10 @@ private fun ListingEditorContent(
             customPhotoUris = selectedUris,
             isAvailable = isAvailable,
             hostName = cleanHost,
+            isFeatured = isFeatured,
+            isNew = isNew,
+            discountPercent = parsedDiscount,
+            rooms = roomsList,
         )).copy(
             title = cleanTitle,
             type = selectedType,
@@ -1618,8 +1872,8 @@ private fun ListingEditorContent(
             address = cleanAddress,
             latitude = parsedLat,
             longitude = parsedLng,
-            pricePerNightUsd = parsedPrice,
-            maxGuests = parsedGuests,
+            pricePerNightUsd = startingPrice,
+            maxGuests = highestMaxGuests,
             description = cleanDesc,
             amenities = finalAmenities,
             cancellationPolicy = cleanPolicy,
@@ -1627,6 +1881,10 @@ private fun ListingEditorContent(
             customPhotoUris = selectedUris,
             isAvailable = isAvailable,
             hostName = cleanHost,
+            isFeatured = isFeatured,
+            isNew = isNew,
+            discountPercent = parsedDiscount,
+            rooms = roomsList,
         )
         onSave(listing)
     }
@@ -1697,7 +1955,7 @@ private fun ListingEditorContent(
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                AnimatedVisibility(visible = validationError != null) {
+                AnimatedVisibility(visible = displayedError != null) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
@@ -1715,7 +1973,7 @@ private fun ListingEditorContent(
                                 modifier = Modifier.size(18.dp),
                             )
                             Text(
-                                text = validationError.orEmpty(),
+                                text = displayedError.orEmpty(),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = CancelledRed,
@@ -2003,8 +2261,11 @@ private fun ListingEditorContent(
 
                     OutlinedTextField(
                         value = hostName,
-                        onValueChange = { hostName = it },
-                        label = { Text("Host / Owner Name") },
+                        onValueChange = {
+                            hostName = it
+                            onClearExternalError()
+                        },
+                        label = { Text("Host / Property Group Name") },
                         placeholder = { Text("e.g. Dara Hospitality Group") },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
@@ -2012,36 +2273,40 @@ private fun ListingEditorContent(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    Row(
+                    // Live summary synced directly from Rooms below (eliminates stale duplicate price/guest fields)
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = NavyContainerLight.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, OutlineIvory),
                     ) {
-                        OutlinedTextField(
-                            value = priceText,
-                            onValueChange = {
-                                priceText = it.filter(Char::isDigit)
-                                validationError = null
-                            },
-                            label = { Text("Price (USD / Night)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = fieldColors,
-                            modifier = Modifier.weight(1f),
-                        )
-                        OutlinedTextField(
-                            value = guestsText,
-                            onValueChange = {
-                                guestsText = it.filter(Char::isDigit)
-                                validationError = null
-                            },
-                            label = { Text("Max Guests") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = fieldColors,
-                            modifier = Modifier.weight(1f),
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Auto-synced from ${roomsList.size} ${if (roomsList.size == 1) "room" else "rooms"}",
+                                    fontSize = 11.sp,
+                                    color = InkSecondary,
+                                )
+                                Text(
+                                    text = "From $$computedStartingPrice/night · Up to $computedMaxGuests guests",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = StayNavy,
+                                )
+                            }
+                            Text(
+                                text = "Edit below ↓",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = StayCoralDeep,
+                            )
+                        }
                     }
 
                     Row(
@@ -2081,7 +2346,366 @@ private fun ListingEditorContent(
                     }
                 }
 
-                // 3. Description
+                // 2b. Home Highlights & Promotions
+                EditorSectionCard(
+                    title = "Home Highlights & Promotion",
+                    subtitle = "Controls visibility in Home Promotions, Featured, and New sections",
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(BackgroundLight)
+                            .clickable { isFeatured = !isFeatured }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Featured Stay",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = InkPrimary,
+                            )
+                            Text(
+                                text = "Show in Featured Stays on Home screen",
+                                fontSize = 11.sp,
+                                color = InkSecondary,
+                            )
+                        }
+                        Switch(
+                            checked = isFeatured,
+                            onCheckedChange = { isFeatured = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = StayNavy,
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = OutlineIvory,
+                                uncheckedBorderColor = Color.Transparent,
+                            ),
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(BackgroundLight)
+                            .clickable { isNew = !isNew }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "New Arrival Badge",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = InkPrimary,
+                            )
+                            Text(
+                                text = "Show in New Rooms on Home screen",
+                                fontSize = 11.sp,
+                                color = InkSecondary,
+                            )
+                        }
+                        Switch(
+                            checked = isNew,
+                            onCheckedChange = { isNew = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = StayNavy,
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = OutlineIvory,
+                                uncheckedBorderColor = Color.Transparent,
+                            ),
+                        )
+                    }
+
+                    Text(
+                        text = "Promotion Discount (%)",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = InkSecondary,
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        listOf(0, 10, 15, 20, 25, 30).forEach { pct ->
+                            val currentPct = discountPercentText.toIntOrNull() ?: 0
+                            val selected = currentPct == pct
+                            Surface(
+                                onClick = {
+                                    discountPercentText = if (pct == 0) "" else pct.toString()
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (selected) StayCoral else BackgroundLight,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selected) StayCoral else OutlineIvory,
+                                ),
+                            ) {
+                                Text(
+                                    text = if (pct == 0) "No Promo" else "-$pct% OFF",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) Color.White else InkPrimary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = discountPercentText,
+                        onValueChange = { discountPercentText = it.filter(Char::isDigit).take(2) },
+                        label = { Text("Custom Discount % (0–80)") },
+                        placeholder = { Text("Leave empty for no promotion") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                // 3. Rooms in this Property (Multi-Room Management with Inline Edit)
+                EditorSectionCard(
+                    title = "Rooms in this Property (${roomsList.size})",
+                    subtitle = "Tap edit on any room to adjust price/beds, or add more room types",
+                ) {
+                    roomsList.forEach { room ->
+                        val isEditingThis = editingRoomId == room.id
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isEditingThis) CoralContainerLight.copy(alpha = 0.45f) else BackgroundLight,
+                            border = BorderStroke(
+                                width = if (isEditingThis) 1.5.dp else 1.dp,
+                                color = if (isEditingThis) StayCoral else OutlineIvory,
+                            ),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = room.name,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = InkPrimary,
+                                    )
+                                    Text(
+                                        text = "${room.bedConfig} · ${room.sizeSqm} m² · ${room.maxGuests} guests · $${room.pricePerNightUsd}/night",
+                                        fontSize = 11.sp,
+                                        color = InkSecondary,
+                                    )
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        onClick = {
+                                            editingRoomId = room.id
+                                            roomFormName = room.name
+                                            roomFormBed = room.bedConfig
+                                            roomFormPrice = room.pricePerNightUsd.toString()
+                                            roomFormGuests = room.maxGuests.toString()
+                                            roomFormSizeSqm = room.sizeSqm.toString()
+                                        },
+                                        modifier = Modifier.size(34.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Edit,
+                                            contentDescription = "Edit room",
+                                            tint = NavyPrimaryLight,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                    Switch(
+                                        checked = room.isAvailable,
+                                        onCheckedChange = { checked ->
+                                            roomsList = roomsList.map {
+                                                if (it.id == room.id) it.copy(isAvailable = checked) else it
+                                            }
+                                        },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = Color.White,
+                                            checkedTrackColor = StayCoral,
+                                            uncheckedThumbColor = Color.White,
+                                            uncheckedTrackColor = OutlineIvory,
+                                            uncheckedBorderColor = Color.Transparent,
+                                        ),
+                                    )
+                                    if (roomsList.size > 1) {
+                                        IconButton(
+                                            onClick = {
+                                                if (editingRoomId == room.id) clearRoomForm()
+                                                roomsList = roomsList.filterNot { it.id == room.id }
+                                            },
+                                            modifier = Modifier.size(34.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Close,
+                                                contentDescription = "Remove room",
+                                                tint = InkSecondary,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = OutlineIvory)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (editingRoomId != null) "Edit selected room" else "Add another room type",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (editingRoomId != null) StayCoralDeep else InkSecondary,
+                        )
+                        if (editingRoomId != null) {
+                            TextButton(
+                                onClick = { clearRoomForm() },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            ) {
+                                Text("Cancel Edit", fontSize = 11.sp, color = InkSecondary)
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = roomFormName,
+                        onValueChange = { roomFormName = it },
+                        label = { Text("Room Name") },
+                        placeholder = { Text("e.g. Executive Suite, Twin Balcony") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = roomFormBed,
+                        onValueChange = { roomFormBed = it },
+                        label = { Text("Bed Setup") },
+                        placeholder = { Text("e.g. 1 King Bed, 2 Queen Beds") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedTextField(
+                            value = roomFormPrice,
+                            onValueChange = { roomFormPrice = it.filter(Char::isDigit) },
+                            label = { Text("USD/Night") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = fieldColors,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = roomFormGuests,
+                            onValueChange = { roomFormGuests = it.filter(Char::isDigit) },
+                            label = { Text("Guests") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = fieldColors,
+                            modifier = Modifier.weight(0.75f),
+                        )
+                        OutlinedTextField(
+                            value = roomFormSizeSqm,
+                            onValueChange = { roomFormSizeSqm = it.filter(Char::isDigit) },
+                            label = { Text("m²") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = fieldColors,
+                            modifier = Modifier.weight(0.7f),
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            val rName = roomFormName.trim()
+                            val rPrice = roomFormPrice.toIntOrNull() ?: 55
+                            val rGuests = (roomFormGuests.toIntOrNull() ?: 2).coerceIn(1, 12)
+                            val rSize = (roomFormSizeSqm.toIntOrNull() ?: 32).coerceIn(10, 500)
+                            if (rName.isNotBlank() && rPrice > 0) {
+                                val targetId = editingRoomId
+                                if (targetId != null) {
+                                    roomsList = roomsList.map { existing ->
+                                        if (existing.id == targetId) {
+                                            existing.copy(
+                                                name = rName,
+                                                bedConfig = roomFormBed.trim().ifBlank { "1 Queen Bed" },
+                                                maxGuests = rGuests,
+                                                sizeSqm = rSize,
+                                                pricePerNightUsd = rPrice,
+                                            )
+                                        } else {
+                                            existing
+                                        }
+                                    }
+                                } else {
+                                    roomsList = roomsList + RoomOption(
+                                        id = "room-${System.currentTimeMillis()}",
+                                        name = rName,
+                                        bedConfig = roomFormBed.trim().ifBlank { "1 Queen Bed" },
+                                        maxGuests = rGuests,
+                                        sizeSqm = rSize,
+                                        pricePerNightUsd = rPrice,
+                                        amenities = selectedAmenities.take(3),
+                                        photoResId = selectedResIds.firstOrNull() ?: 0,
+                                        photoUri = selectedUris.firstOrNull(),
+                                        isAvailable = true,
+                                    )
+                                }
+                                validationError = null
+                                clearRoomForm()
+                            }
+                        },
+                        enabled = roomFormName.isNotBlank() && (roomFormPrice.toIntOrNull() ?: 0) > 0,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (editingRoomId != null) StayCoral else StayNavy,
+                            contentColor = Color.White,
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            imageVector = if (editingRoomId != null) Icons.Default.Check else Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (editingRoomId != null) "Update Room" else "Add Room Type",
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+
+                // 4. Description
                 EditorSectionCard(
                     title = "Room Description",
                     subtitle = "Highlight the room view, bed setup, and nearby attractions",

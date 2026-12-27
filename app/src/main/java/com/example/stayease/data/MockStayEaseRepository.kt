@@ -5,6 +5,7 @@ import com.example.stayease.model.Booking
 import com.example.stayease.model.BookingStatus
 import com.example.stayease.model.Listing
 import com.example.stayease.model.Review
+import com.example.stayease.model.RoomOption
 import com.example.stayease.model.SearchFilters
 import com.example.stayease.model.StayType
 import com.example.stayease.model.User
@@ -168,6 +169,27 @@ class MockStayEaseRepository : StayEaseRepository {
         return _listings.value.firstOrNull { it.id == id }
     }
 
+    override fun isRoomAvailable(
+        listingId: String,
+        roomId: String,
+        checkIn: LocalDate,
+        checkOut: LocalDate,
+    ): Boolean {
+        if (!checkOut.isAfter(checkIn)) return false
+        val listing = getListingById(listingId) ?: return false
+        if (!listing.isAvailable) return false
+        val room = listing.effectiveRooms.firstOrNull { it.id == roomId } ?: return false
+        if (!room.isAvailable) return false
+
+        val hasOverlap = _bookings.value.any { booking ->
+            booking.listingId == listingId &&
+                booking.status == BookingStatus.CONFIRMED &&
+                (booking.roomId.isBlank() || booking.roomId == roomId) &&
+                datesOverlap(checkIn, checkOut, booking.checkInDate, booking.checkOutDate)
+        }
+        return !hasOverlap
+    }
+
     override fun isListingAvailable(
         listingId: String,
         checkIn: LocalDate,
@@ -177,27 +199,26 @@ class MockStayEaseRepository : StayEaseRepository {
         val listing = getListingById(listingId) ?: return false
         if (!listing.isAvailable) return false
 
-        val hasOverlap = _bookings.value.any { booking ->
-            booking.listingId == listingId &&
-                    booking.status == BookingStatus.CONFIRMED &&
-                    datesOverlap(checkIn, checkOut, booking.checkInDate, booking.checkOutDate)
+        return listing.availableRooms.any { room ->
+            isRoomAvailable(listingId, room.id, checkIn, checkOut)
         }
-        return !hasOverlap
     }
 
     override fun searchAvailableListings(filters: SearchFilters): List<Listing> {
         val query = filters.cityQuery.trim().lowercase()
         return _listings.value.filter { listing ->
             val matchesCityOrTitle = query.isEmpty() ||
-                    listing.city.lowercase().contains(query) ||
-                    listing.title.lowercase().contains(query)
-            val matchesGuests = listing.maxGuests >= filters.guests
-            val matchesPrice = listing.pricePerNightUsd <= filters.maxPriceUsd
+                listing.city.lowercase().contains(query) ||
+                listing.title.lowercase().contains(query)
             val matchesType = filters.selectedTypes.isEmpty() || listing.type in filters.selectedTypes
             val matchesRating = listing.rating >= filters.minRating
-            val matchesDates = isListingAvailable(listing.id, filters.checkInDate, filters.checkOutDate)
+            val hasMatchingRoom = listing.isAvailable && listing.availableRooms.any { room ->
+                room.maxGuests >= filters.guests &&
+                    room.pricePerNightUsd <= filters.maxPriceUsd &&
+                    isRoomAvailable(listing.id, room.id, filters.checkInDate, filters.checkOutDate)
+            }
 
-            matchesCityOrTitle && matchesGuests && matchesPrice && matchesType && matchesRating && matchesDates
+            matchesCityOrTitle && matchesType && matchesRating && hasMatchingRoom
         }.sortedByDescending { it.rating }
     }
 
@@ -249,28 +270,58 @@ class MockStayEaseRepository : StayEaseRepository {
         checkIn: LocalDate,
         checkOut: LocalDate,
         guestsCount: Int,
+        roomId: String,
+        roomName: String,
+        roomPriceUsd: Int?,
+        guestName: String?,
+        guestEmail: String?,
+        guestPhone: String,
+        specialRequests: String,
     ): Result<Booking> {
-        val user = _currentUser.value
-            ?: return Result.failure(IllegalStateException("Please sign in to complete a booking."))
+        val currentUser = _currentUser.value
+        val resolvedGuestName = guestName?.trim()?.takeIf { it.isNotBlank() }
+            ?: currentUser?.name
+            ?: return Result.failure(IllegalArgumentException("Please enter your full name."))
+        val resolvedGuestEmail = guestEmail?.trim()?.takeIf { it.isNotBlank() }
+            ?: currentUser?.email
+            ?: return Result.failure(IllegalArgumentException("Please enter your email address."))
+
         val listing = getListingById(listingId)
             ?: return Result.failure(IllegalArgumentException("Listing not found."))
+        val selectedRoom = listing.effectiveRooms.firstOrNull { it.id == roomId }
+            ?: listing.availableRooms.firstOrNull()
 
         if (!checkOut.isAfter(checkIn)) {
             return Result.failure(IllegalArgumentException("Check-out date must be after check-in date."))
         }
-        if (guestsCount > listing.maxGuests) {
+        val effectiveMaxGuests = selectedRoom?.maxGuests ?: listing.maxGuests
+        if (guestsCount > effectiveMaxGuests) {
             return Result.failure(
-                IllegalArgumentException("This stay accommodates up to ${listing.maxGuests} guests.")
+                IllegalArgumentException("This room accommodates up to $effectiveMaxGuests guests.")
             )
         }
-        if (!isListingAvailable(listingId, checkIn, checkOut)) {
+        if (selectedRoom != null && !selectedRoom.isAvailable) {
+            return Result.failure(IllegalStateException("This room is currently sold out."))
+        }
+
+        // Room-level overlap check when roomId is present; otherwise listing-level
+        val hasOverlap = _bookings.value.any { booking ->
+            booking.listingId == listingId &&
+                booking.status == BookingStatus.CONFIRMED &&
+                (roomId.isBlank() || booking.roomId.isBlank() || booking.roomId == roomId) &&
+                datesOverlap(checkIn, checkOut, booking.checkInDate, booking.checkOutDate)
+        }
+        if (hasOverlap) {
             return Result.failure(
-                IllegalStateException("Sorry, those dates are unavailable or already booked. Please choose different dates.")
+                IllegalStateException("Sorry, those dates are already booked for this room. Please choose another room or dates.")
             )
         }
 
+        val effectivePrice = roomPriceUsd ?: selectedRoom?.pricePerNightUsd ?: listing.pricePerNightUsd
+        val effectiveRoomId = selectedRoom?.id ?: roomId
+        val effectiveRoomName = roomName.ifBlank { selectedRoom?.name ?: "Standard Room" }
         val nights = calculateNights(checkIn, checkOut)
-        val totalUsd = nights * listing.pricePerNightUsd
+        val totalUsd = nights * effectivePrice
         val refCode = "SE-" + UUID.randomUUID().toString().uppercase().take(6)
         val booking = Booking(
             id = "booking-${UUID.randomUUID().toString().take(8)}",
@@ -278,16 +329,20 @@ class MockStayEaseRepository : StayEaseRepository {
             listingId = listing.id,
             listingTitle = listing.title,
             listingCity = listing.city,
-            listingPhotoUrl = listing.photoUrls.firstOrNull() ?: 0,
-            listingPhotoUri = listing.customPhotoUris.firstOrNull(),
+            listingPhotoUrl = selectedRoom?.photoResId?.takeIf { it != 0 } ?: listing.photoUrls.firstOrNull() ?: 0,
+            listingPhotoUri = selectedRoom?.photoUri ?: listing.customPhotoUris.firstOrNull(),
             listingType = listing.type,
-            userId = user.id,
-            guestName = user.name,
-            guestEmail = user.email,
+            roomId = effectiveRoomId,
+            roomName = effectiveRoomName,
+            userId = currentUser?.id ?: "guest-${UUID.randomUUID().toString().take(6)}",
+            guestName = resolvedGuestName,
+            guestEmail = resolvedGuestEmail,
+            guestPhone = guestPhone.trim(),
+            specialRequests = specialRequests.trim(),
             checkInDate = checkIn,
             checkOutDate = checkOut,
             guestsCount = guestsCount,
-            pricePerNightUsd = listing.pricePerNightUsd,
+            pricePerNightUsd = effectivePrice,
             totalNights = nights,
             totalPriceUsd = totalUsd,
             status = BookingStatus.CONFIRMED,
@@ -319,7 +374,10 @@ class MockStayEaseRepository : StayEaseRepository {
         }
 
         val normalized = if (listing.id.isBlank()) {
-            listing.copy(id = "listing-${UUID.randomUUID().toString().take(8)}")
+            listing.copy(
+                id = "listing-${UUID.randomUUID().toString().take(8)}",
+                isNew = true,
+            )
         } else {
             listing
         }
@@ -373,6 +431,43 @@ class MockStayEaseRepository : StayEaseRepository {
                 ),
                 isAvailable = true,
                 hostName = "Dara Hospitality Group",
+                isFeatured = true,
+                discountPercent = 20,
+                rooms = listOf(
+                    RoomOption(
+                        id = "stay-pp-1-deluxe",
+                        name = "Deluxe River View King",
+                        bedConfig = "1 King Bed",
+                        maxGuests = 2,
+                        sizeSqm = 32,
+                        pricePerNightUsd = 58,
+                        amenities = listOf("River View", "Private Balcony", "Free Breakfast"),
+                        photoResId = R.drawable.stay_room_city_view,
+                        isAvailable = true,
+                    ),
+                    RoomOption(
+                        id = "stay-pp-1-twin",
+                        name = "Superior Twin Balcony",
+                        bedConfig = "2 Single Beds",
+                        maxGuests = 2,
+                        sizeSqm = 30,
+                        pricePerNightUsd = 64,
+                        amenities = listOf("City View", "Work Desk", "Free Breakfast"),
+                        photoResId = R.drawable.stay_room_balcony,
+                        isAvailable = true,
+                    ),
+                    RoomOption(
+                        id = "stay-pp-1-suite",
+                        name = "Mekong Rooftop Suite",
+                        bedConfig = "1 King Bed + Sofa Bed",
+                        maxGuests = 4,
+                        sizeSqm = 52,
+                        pricePerNightUsd = 96,
+                        amenities = listOf("Panoramic View", "Bathtub", "Airport Pickup"),
+                        photoResId = R.drawable.stay_suite_romantic,
+                        isAvailable = true,
+                    ),
+                ),
                 reviews = listOf(
                     Review("rev-1", "Vannak K.", 4.9, "Spotless room with a gorgeous sunrise view over the river. Instant check-in!", "Nov 2026"),
                     Review("rev-2", "Claire M.", 4.7, "Loved walking to the Royal Palace and cooling off in the rooftop pool.", "Oct 2026"),
@@ -398,6 +493,32 @@ class MockStayEaseRepository : StayEaseRepository {
                 ),
                 isAvailable = true,
                 hostName = "Sreyneang & Family",
+                isFeatured = true,
+                isNew = true,
+                rooms = listOf(
+                    RoomOption(
+                        id = "stay-sr-1-garden",
+                        name = "Lotus Garden Wooden Room",
+                        bedConfig = "1 Queen Bed",
+                        maxGuests = 2,
+                        sizeSqm = 26,
+                        pricePerNightUsd = 26,
+                        amenities = listOf("Garden Patio", "Home Breakfast", "Free Bicycles"),
+                        photoResId = R.drawable.stay_room_wood_headboard,
+                        isAvailable = true,
+                    ),
+                    RoomOption(
+                        id = "stay-sr-1-family",
+                        name = "Khmer Heritage Triple Room",
+                        bedConfig = "1 King + 1 Single Bed",
+                        maxGuests = 3,
+                        sizeSqm = 36,
+                        pricePerNightUsd = 38,
+                        amenities = listOf("Private Terrace", "Air Conditioning", "Home Breakfast"),
+                        photoResId = R.drawable.stay_room_art,
+                        isAvailable = true,
+                    ),
+                ),
                 reviews = listOf(
                     Review("rev-3", "Piseth R.", 5.0, "Sreyneang's family helped arrange our sunrise tuk-tuk to Angkor Wat. Truly felt like home!", "Nov 2026"),
                     Review("rev-4", "Lucas T.", 4.8, "Peaceful garden oasis just 8 minutes walk from Old Market.", "Oct 2026"),
@@ -423,6 +544,31 @@ class MockStayEaseRepository : StayEaseRepository {
                 ),
                 isAvailable = true,
                 hostName = "Borey River Stays",
+                discountPercent = 15,
+                rooms = listOf(
+                    RoomOption(
+                        id = "stay-kp-1-balcony",
+                        name = "Riverside Balcony Room",
+                        bedConfig = "1 Queen Bed",
+                        maxGuests = 2,
+                        sizeSqm = 28,
+                        pricePerNightUsd = 34,
+                        amenities = listOf("River View", "Balcony", "Free Kayaks"),
+                        photoResId = R.drawable.stay_room_balcony,
+                        isAvailable = true,
+                    ),
+                    RoomOption(
+                        id = "stay-kp-1-bungalow",
+                        name = "Bokor Sunset Family Bungalow",
+                        bedConfig = "2 Queen Beds",
+                        maxGuests = 4,
+                        sizeSqm = 44,
+                        pricePerNightUsd = 54,
+                        amenities = listOf("Sunset Deck", "Private Hammock", "Free Kayaks"),
+                        photoResId = R.drawable.stay_restaurant,
+                        isAvailable = true,
+                    ),
+                ),
                 reviews = listOf(
                     Review("rev-5", "Nary S.", 4.8, "Watching fireflies and sunset over Bokor Mountain from our balcony was unforgettable.", "Nov 2026"),
                 ),
@@ -447,6 +593,31 @@ class MockStayEaseRepository : StayEaseRepository {
                 ),
                 isAvailable = true,
                 hostName = "Kosal Residence",
+                isNew = true,
+                rooms = listOf(
+                    RoomOption(
+                        id = "stay-pp-2-studio",
+                        name = "Courtyard Studio Queen",
+                        bedConfig = "1 Queen Bed",
+                        maxGuests = 2,
+                        sizeSqm = 25,
+                        pricePerNightUsd = 32,
+                        amenities = listOf("Fast Fiber Wi-Fi", "Work Desk", "24h Check-in"),
+                        photoResId = R.drawable.stay_room_city_view,
+                        isAvailable = true,
+                    ),
+                    RoomOption(
+                        id = "stay-pp-2-loft",
+                        name = "BKK1 Quiet Terrace Loft",
+                        bedConfig = "1 King Bed",
+                        maxGuests = 2,
+                        sizeSqm = 34,
+                        pricePerNightUsd = 46,
+                        amenities = listOf("Private Terrace", "Espresso Bar", "Work Desk"),
+                        photoResId = R.drawable.stay_room_art,
+                        isAvailable = true,
+                    ),
+                ),
                 reviews = listOf(
                     Review("rev-6", "Rithy H.", 4.5, "Super fast Wi-Fi and super quiet street in BKK1. Great value.", "Sep 2026"),
                 ),
@@ -471,6 +642,43 @@ class MockStayEaseRepository : StayEaseRepository {
                 ),
                 isAvailable = true,
                 hostName = "Angkor Heritage Collection",
+                isFeatured = true,
+                discountPercent = 18,
+                rooms = listOf(
+                    RoomOption(
+                        id = "stay-sr-2-lagoon",
+                        name = "Lagoon Pool View Deluxe",
+                        bedConfig = "1 King Bed",
+                        maxGuests = 2,
+                        sizeSqm = 42,
+                        pricePerNightUsd = 92,
+                        amenities = listOf("Pool View", "Buffet Breakfast", "Spa Access"),
+                        photoResId = R.drawable.stay_pool_loungers,
+                        isAvailable = true,
+                    ),
+                    RoomOption(
+                        id = "stay-sr-2-villa",
+                        name = "Royal Frangipani Pool Villa",
+                        bedConfig = "1 King + 1 Queen Bed",
+                        maxGuests = 4,
+                        sizeSqm = 78,
+                        pricePerNightUsd = 148,
+                        amenities = listOf("Private Plunge Pool", "Butler Service", "Airport Transfer"),
+                        photoResId = R.drawable.stay_suite_romantic,
+                        isAvailable = true,
+                    ),
+                    RoomOption(
+                        id = "stay-sr-2-pavilion",
+                        name = "Angkor Presidential Pavilion",
+                        bedConfig = "2 King Beds",
+                        maxGuests = 4,
+                        sizeSqm = 110,
+                        pricePerNightUsd = 210,
+                        amenities = listOf("Private Spa", "Garden Deck", "VIP Lounge"),
+                        photoResId = R.drawable.stay_lobby_reception,
+                        isAvailable = false,
+                    ),
+                ),
                 reviews = listOf(
                     Review("rev-7", "Sophea L.", 4.9, "Five-star service at a local price. Pool after temple touring is heaven.", "Nov 2026"),
                 ),
@@ -495,6 +703,32 @@ class MockStayEaseRepository : StayEaseRepository {
                 ),
                 isAvailable = true,
                 hostName = "Channary Homestay",
+                isNew = true,
+                discountPercent = 10,
+                rooms = listOf(
+                    RoomOption(
+                        id = "stay-kep-1-sea",
+                        name = "Sea Breeze Double Room",
+                        bedConfig = "1 Queen Bed",
+                        maxGuests = 2,
+                        sizeSqm = 26,
+                        pricePerNightUsd = 29,
+                        amenities = listOf("Sea Breeze Terrace", "Free Parking", "Free Wi-Fi"),
+                        photoResId = R.drawable.stay_room_balcony,
+                        isAvailable = true,
+                    ),
+                    RoomOption(
+                        id = "stay-kep-1-family",
+                        name = "Coastal Family Suite",
+                        bedConfig = "2 Queen + 1 Single Bed",
+                        maxGuests = 5,
+                        sizeSqm = 48,
+                        pricePerNightUsd = 49,
+                        amenities = listOf("BBQ Garden", "Family Space", "Free Parking"),
+                        photoResId = R.drawable.stay_pool_loungers,
+                        isAvailable = true,
+                    ),
+                ),
                 reviews = listOf(
                     Review("rev-8", "Malis P.", 4.6, "Right next to the crab market! Host gave us fresh Kampot pepper tips.", "Oct 2026"),
                 ),
