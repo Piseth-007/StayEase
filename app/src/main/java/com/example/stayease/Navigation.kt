@@ -18,8 +18,8 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.example.stayease.model.UserRole
 import com.example.stayease.ui.StayEaseViewModel
+import com.example.stayease.ui.components.StayEaseBottomNavigationBar
 import com.example.stayease.ui.components.StayEaseBottomTab
-import com.example.stayease.ui.components.StayEaseFloatingBottomBar
 import com.example.stayease.ui.screens.AdminPanelScreen
 import com.example.stayease.ui.screens.BookingConfirmScreen
 import com.example.stayease.ui.screens.GuestInfoScreen
@@ -51,6 +51,10 @@ fun StayEaseNavigation(
         backStack.add(destination)
     }
 
+    fun isSecondaryTabKey(key: NavKey): Boolean {
+        return key is SearchResultsKey || key == SavedStaysKey || key == MyTripsKey || key == ProfileKey
+    }
+
     fun switchTab(target: NavKey) {
         if (backStack.lastOrNull() == target) return
         if (target == SearchHomeKey) {
@@ -61,8 +65,7 @@ fun StayEaseNavigation(
                 backStack.add(SearchHomeKey)
             }
         } else {
-            val secondaryTabs = setOf<NavKey>(SavedStaysKey, MyTripsKey, ProfileKey)
-            while (backStack.size > 1 && backStack.last() in secondaryTabs) {
+            while (backStack.size > 1 && isSecondaryTabKey(backStack.last())) {
                 backStack.removeAt(backStack.lastIndex)
             }
             backStack.add(target)
@@ -71,10 +74,11 @@ fun StayEaseNavigation(
 
     val currentKey = backStack.lastOrNull()
     val activeBottomTab = when (currentKey) {
-        SearchHomeKey -> StayEaseBottomTab.SEARCH
-        SavedStaysKey -> StayEaseBottomTab.SAVED
+        SearchHomeKey -> StayEaseBottomTab.HOME
+        is SearchResultsKey -> StayEaseBottomTab.EXPLORE
+        SavedStaysKey -> StayEaseBottomTab.FAVORITES
         MyTripsKey -> StayEaseBottomTab.BOOKINGS
-        ProfileKey -> StayEaseBottomTab.ACCOUNT
+        ProfileKey -> StayEaseBottomTab.PROFILE
         else -> null
     }
 
@@ -112,16 +116,13 @@ fun StayEaseNavigation(
                             backStack.add(ListingDetailKey(listingId = listing.id))
                         },
                         onOpenSearchResults = { section ->
-                            backStack.add(SearchResultsKey(section = section))
+                            switchTab(SearchResultsKey(section = section))
                         },
                         onMyTripsClick = {
                             switchTab(MyTripsKey)
                         },
-                        onSignOutClick = {
-                            if (currentUser != null) {
-                                viewModel.signOut()
-                            }
-                            replaceRoot(SignInKey)
+                        onProfileClick = {
+                            switchTab(ProfileKey)
                         },
                     )
                 }
@@ -130,7 +131,7 @@ fun StayEaseNavigation(
                     SearchResultsScreen(
                         viewModel = viewModel,
                         initialSection = key.section,
-                        onBackClick = { popBack() },
+                        onBackClick = { switchTab(SearchHomeKey) },
                         onListingClick = { listing ->
                             backStack.add(ListingDetailKey(listingId = listing.id))
                         },
@@ -144,7 +145,7 @@ fun StayEaseNavigation(
                             backStack.add(ListingDetailKey(listingId = listing.id))
                         },
                         onExploreClick = {
-                            switchTab(SearchHomeKey)
+                            switchTab(SearchResultsKey(section = "ALL"))
                         },
                     )
                 }
@@ -152,21 +153,22 @@ fun StayEaseNavigation(
                 entry<ListingDetailKey> { key ->
                     val allListings by viewModel.allListings.collectAsStateWithLifecycle()
                     val allBookings by viewModel.allBookings.collectAsStateWithLifecycle()
-                    val checkInDate by viewModel.checkInDate.collectAsStateWithLifecycle()
-                    val checkOutDate by viewModel.checkOutDate.collectAsStateWithLifecycle()
-                    val guestsCount by viewModel.guestsCount.collectAsStateWithLifecycle()
-
+                    val savedIds by viewModel.savedListingIds.collectAsStateWithLifecycle()
+                    val checkIn by viewModel.checkInDate.collectAsStateWithLifecycle()
+                    val checkOut by viewModel.checkOutDate.collectAsStateWithLifecycle()
+                    val guests by viewModel.guestsCount.collectAsStateWithLifecycle()
                     val listing = allListings.firstOrNull { it.id == key.listingId }
                         ?: viewModel.getListingById(key.listingId)
+
                     if (listing != null) {
-                        val bookedRoomIds = remember(listing, allBookings, checkInDate, checkOutDate) {
+                        val bookedRoomIds = remember(listing, allBookings, checkIn, checkOut) {
                             listing.effectiveRooms
                                 .filter { room ->
-                                    room.isAvailable && !viewModel.isRoomAvailable(
+                                    !viewModel.isRoomAvailable(
                                         listingId = listing.id,
                                         roomId = room.id,
-                                        checkIn = checkInDate,
-                                        checkOut = checkOutDate,
+                                        checkIn = checkIn,
+                                        checkOut = checkOut,
                                     )
                                 }
                                 .map { it.id }
@@ -175,10 +177,12 @@ fun StayEaseNavigation(
 
                         ListingDetailScreen(
                             listing = listing,
-                            checkInDate = checkInDate,
-                            checkOutDate = checkOutDate,
-                            guestsCount = guestsCount,
+                            checkInDate = checkIn,
+                            checkOutDate = checkOut,
+                            guestsCount = guests,
+                            isSaved = listing.id in savedIds,
                             bookedRoomIds = bookedRoomIds,
+                            onToggleSave = { viewModel.toggleSavedListing(listing.id) },
                             onCheckInDateChanged = viewModel::onCheckInDateChanged,
                             onCheckOutDateChanged = viewModel::onCheckOutDateChanged,
                             onIncrementGuests = viewModel::incrementGuests,
@@ -196,9 +200,9 @@ fun StayEaseNavigation(
                                     GuestInfoKey(
                                         listingId = listing.id,
                                         roomId = room.id,
-                                        checkInIso = checkInDate.toString(),
-                                        checkOutIso = checkOutDate.toString(),
-                                        guests = guestsCount.coerceAtMost(room.maxGuests),
+                                        checkInIso = checkIn.toString(),
+                                        checkOutIso = checkOut.toString(),
+                                        guests = guests,
                                     )
                                 )
                             },
@@ -216,6 +220,7 @@ fun StayEaseNavigation(
                         ?: viewModel.getListingById(key.listingId)
                     val room = listing?.effectiveRooms?.firstOrNull { it.id == key.roomId }
                         ?: listing?.availableRooms?.firstOrNull()
+
                     if (listing != null && room != null) {
                         GuestInfoScreen(
                             listing = listing,
@@ -225,17 +230,30 @@ fun StayEaseNavigation(
                             guests = key.guests,
                             currentUser = currentUser,
                             onBackClick = { popBack() },
-                            onContinue = { guestInfo ->
+                            onContinue = { details ->
+                                val combinedRequests = buildString {
+                                    if (details.arrivalWindow.isNotBlank()) {
+                                        append("Arrival: ${details.arrivalWindow}")
+                                    }
+                                    if (details.nationality.isNotBlank()) {
+                                        if (isNotEmpty()) append(" · ")
+                                        append("Nationality: ${details.nationality}")
+                                    }
+                                    if (details.specialRequests.isNotBlank()) {
+                                        if (isNotEmpty()) append("\n")
+                                        append(details.specialRequests)
+                                    }
+                                }
                                 backStack.add(
                                     BookingConfirmKey(
                                         listingId = listing.id,
                                         roomId = room.id,
                                         roomName = room.name,
                                         roomPriceUsd = room.pricePerNightUsd,
-                                        guestName = guestInfo.fullName,
-                                        guestEmail = guestInfo.email,
-                                        guestPhone = guestInfo.phone,
-                                        specialRequests = guestInfo.specialRequests,
+                                        guestName = details.fullName,
+                                        guestEmail = details.email,
+                                        guestPhone = details.phone,
+                                        specialRequests = combinedRequests,
                                         checkInIso = key.checkInIso,
                                         checkOutIso = key.checkOutIso,
                                         guests = key.guests,
@@ -266,20 +284,10 @@ fun StayEaseNavigation(
                         viewModel = viewModel,
                         onBack = { popBack() },
                         onDone = {
-                            while (backStack.size > 1 && backStack.last() != SearchHomeKey) {
-                                backStack.removeAt(backStack.lastIndex)
-                            }
-                            if (backStack.lastOrNull() != SearchHomeKey) {
-                                replaceRoot(SearchHomeKey)
-                            }
+                            switchTab(SearchHomeKey)
                         },
                         onViewTrips = {
-                            while (backStack.size > 1 && backStack.last() != SearchHomeKey) {
-                                backStack.removeAt(backStack.lastIndex)
-                            }
-                            if (backStack.lastOrNull() != MyTripsKey) {
-                                backStack.add(MyTripsKey)
-                            }
+                            switchTab(MyTripsKey)
                         },
                     )
                 }
@@ -287,7 +295,10 @@ fun StayEaseNavigation(
                 entry<MyTripsKey> {
                     MyTripsScreen(
                         viewModel = viewModel,
-                        onBackClick = { switchTab(SearchHomeKey) },
+                        onExploreClick = { switchTab(SearchResultsKey(section = "ALL")) },
+                        onListingClick = { listingId ->
+                            backStack.add(ListingDetailKey(listingId = listingId))
+                        },
                     )
                 }
 
@@ -303,7 +314,7 @@ fun StayEaseNavigation(
                         },
                         onMyTripsClick = { switchTab(MyTripsKey) },
                         onSavedStaysClick = { switchTab(SavedStaysKey) },
-                        onExploreClick = { switchTab(SearchHomeKey) },
+                        onExploreClick = { switchTab(SearchResultsKey(section = "ALL")) },
                     )
                 }
 
@@ -332,21 +343,15 @@ fun StayEaseNavigation(
         )
 
         if (activeBottomTab != null) {
-            StayEaseFloatingBottomBar(
+            StayEaseBottomNavigationBar(
                 selectedTab = activeBottomTab,
-                isSignedIn = currentUser != null,
                 onTabSelected = { tab ->
                     when (tab) {
-                        StayEaseBottomTab.SEARCH -> switchTab(SearchHomeKey)
-                        StayEaseBottomTab.SAVED -> switchTab(SavedStaysKey)
+                        StayEaseBottomTab.HOME -> switchTab(SearchHomeKey)
+                        StayEaseBottomTab.EXPLORE -> switchTab(SearchResultsKey(section = "ALL"))
+                        StayEaseBottomTab.FAVORITES -> switchTab(SavedStaysKey)
                         StayEaseBottomTab.BOOKINGS -> switchTab(MyTripsKey)
-                        StayEaseBottomTab.ACCOUNT -> {
-                            if (currentUser != null) {
-                                switchTab(ProfileKey)
-                            } else {
-                                replaceRoot(SignInKey)
-                            }
-                        }
+                        StayEaseBottomTab.PROFILE -> switchTab(ProfileKey)
                     }
                 },
                 modifier = Modifier.align(Alignment.BottomCenter),

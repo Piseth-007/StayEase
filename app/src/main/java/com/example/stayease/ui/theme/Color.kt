@@ -2,65 +2,119 @@ package com.example.stayease.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// StayEase "Quiet Threshold" Palette:
-// Deep Harbor Navy (#14324A) for trust, Warm Coral (#FF6F59) for welcome, Soft Ivory (#F7F3EC) for air.
-val StayNavy = Color(0xFF14324A)
-val StayCoral = Color(0xFFFF6F59)
-val StayCoralDeep = Color(0xFFD9533F)
-val StayIvory = Color(0xFFF7F3EC)
+// =============================================================================
+// StayEase Design System — Modern + Youthful + Clean (Forest Green & Soft Sage)
+// =============================================================================
 
-val NavyPrimaryLight = StayNavy
+// Core Brand & Surface Tokens
+val ForestGreen = Color(0xFF315C50)         // Primary brand color
+val ForestGreenDark = Color(0xFF23443B)     // Pressed / high-contrast primary
+val SoftSage = Color(0xFFDCE9E2)            // Secondary container / subtle active surface
+val SoftSageLight = Color(0xFFEEF4F0)       // Very light tint for quiet containers
+val OnSoftSage = Color(0xFF1F3D35)          // Text/icon on Soft Sage
+
+val AppBackground = Color(0xFFF8F9F7)       // Main screen background
+val AppSurface = Color(0xFFFFFFFF)          // Cards, sheets, top/bottom bars
+val AppSurfaceSubtle = Color(0xFFF2F4F1)    // Subtle input/chip fill
+
+val TextPrimary = Color(0xFF252925)         // Primary ink
+val TextSecondary = Color(0xFF777D78)       // Secondary / muted ink
+
+val BorderLight = Color(0xFFE8EBE7)         // Hairline borders & outlines
+val DividerLight = Color(0xFFEDF0EC)        // Hairline section dividers
+
+val WarmOrange = Color(0xFFE7A45B)          // Accent — restrained highlights only
+val WarmOrangeDeep = Color(0xFFC47D32)      // Accessible warm orange text/icon
+val WarmOrangeSoft = Color(0xFFFCF3E8)      // Subtle warm highlight tint
+val OnWarmOrangeSoft = Color(0xFF6B4212)    // Text on warm highlight tint
+
+// Restrained Semantic Status Palette
+val StatusConfirmedText = Color(0xFF246A4D)
+val StatusConfirmedBg = Color(0xFFE6F3EC)
+val StatusPendingText = Color(0xFFA0641F)
+val StatusPendingBg = Color(0xFFFCF3E6)
+val StatusCompletedText = Color(0xFF475C58)
+val StatusCompletedBg = Color(0xFFECF1EF)
+val StatusCancelledText = Color(0xFF8C4A46)
+val StatusCancelledBg = Color(0xFFF7ECEB)
+val StatusRejectedText = Color(0xFFB33A32)
+val StatusRejectedBg = Color(0xFFFCEAEA)
+
+// Dark Mode Counterparts
+val ForestGreenDarkTheme = Color(0xFF8CC4B2)
+val OnForestGreenDarkTheme = Color(0xFF0E2921)
+val ForestContainerDarkTheme = Color(0xFF204238)
+val OnForestContainerDarkTheme = Color(0xFFDCE9E2)
+
+val SageSecondaryDarkTheme = Color(0xFFB5CEC3)
+val OnSageSecondaryDarkTheme = Color(0xFF1E352D)
+val SageContainerDarkTheme = Color(0xFF2E4940)
+val OnSageContainerDarkTheme = Color(0xFFDCE9E2)
+
+val WarmOrangeDarkTheme = Color(0xFFF0BA7D)
+val OnWarmOrangeDarkTheme = Color(0xFF4A2B06)
+val WarmOrangeContainerDarkTheme = Color(0xFF663D0F)
+val OnWarmOrangeContainerDarkTheme = Color(0xFFFCF3E8)
+
+val BackgroundDark = Color(0xFF121614)
+val SurfaceDark = Color(0xFF191E1B)
+val SurfaceVariantDark = Color(0xFF232A26)
+val OnSurfaceVariantDark = Color(0xFFBAC3BC)
+val BorderDark = Color(0xFF2C342F)
+
+// =============================================================================
+// Compatibility Aliases (preserves existing screens like AdminPanelScreen)
+// =============================================================================
+val StayNavy = ForestGreen
+val StayCoral = WarmOrange
+val StayCoralDeep = ForestGreen
+val StayIvory = AppBackground
+
+val NavyPrimaryLight = ForestGreen
 val OnNavyPrimaryLight = Color(0xFFFFFFFF)
-val NavyContainerLight = Color(0xFFE2EBF2)
-val OnNavyContainerLight = Color(0xFF0D2335)
+val NavyContainerLight = SoftSage
+val OnNavyContainerLight = OnSoftSage
 
-val SlateSecondaryLight = Color(0xFF4F6678)
+val SlateSecondaryLight = Color(0xFF536B63)
 val OnSlateSecondaryLight = Color(0xFFFFFFFF)
-val SlateContainerLight = Color(0xFFE9EEF2)
-val OnSlateContainerLight = Color(0xFF182C3C)
+val SlateContainerLight = SoftSageLight
+val OnSlateContainerLight = OnSoftSage
 
-val CoralTertiaryLight = StayCoral
+val CoralTertiaryLight = WarmOrange
 val OnCoralTertiaryLight = Color(0xFFFFFFFF)
-val CoralContainerLight = Color(0xFFFFEAE5)
-val OnCoralContainerLight = Color(0xFF5C1E14)
+val CoralContainerLight = WarmOrangeSoft
+val OnCoralContainerLight = OnWarmOrangeSoft
 
-val BackgroundLight = StayIvory
-val SurfaceLight = Color(0xFFFFFFFF)
-val SurfaceVariantLight = Color(0xFFEDE6DA)
-val OnSurfaceVariantLight = Color(0xFF536473)
-val OutlineIvory = Color(0xFFE4DCCE)
-val DividerIvory = Color(0xFFEFEAE0)
-val InkPrimary = Color(0xFF142636)
-val InkSecondary = Color(0xFF5B6C7B)
+val BackgroundLight = AppBackground
+val SurfaceLight = AppSurface
+val SurfaceVariantLight = AppSurfaceSubtle
+val OnSurfaceVariantLight = TextSecondary
+val OutlineIvory = BorderLight
+val DividerIvory = DividerLight
+val InkPrimary = TextPrimary
+val InkSecondary = TextSecondary
 
-// Dark mode counterparts
-val NavyPrimaryDark = Color(0xFF9AC5E6)
-val OnNavyPrimaryDark = Color(0xFF0A2438)
-val NavyContainerDark = Color(0xFF1D4361)
-val OnNavyContainerDark = Color(0xFFDDECF8)
+val NavyPrimaryDark = ForestGreenDarkTheme
+val OnNavyPrimaryDark = OnForestGreenDarkTheme
+val NavyContainerDark = ForestContainerDarkTheme
+val OnNavyContainerDark = OnForestContainerDarkTheme
 
-val SlateSecondaryDark = Color(0xFFB4C8D8)
-val OnSlateSecondaryDark = Color(0xFF1F3342)
-val SlateContainerDark = Color(0xFF33495A)
-val OnSlateContainerDark = Color(0xFFDCE7F0)
+val SlateSecondaryDark = SageSecondaryDarkTheme
+val OnSlateSecondaryDark = OnSageSecondaryDarkTheme
+val SlateContainerDark = SageContainerDarkTheme
+val OnSlateContainerDark = OnSageContainerDarkTheme
 
-val CoralTertiaryDark = Color(0xFFFF8F7D)
-val OnCoralTertiaryDark = Color(0xFF52170E)
-val CoralContainerDark = Color(0xFF75291E)
-val OnCoralContainerDark = Color(0xFFFFDFD9)
+val CoralTertiaryDark = WarmOrangeDarkTheme
+val OnCoralTertiaryDark = OnWarmOrangeDarkTheme
+val CoralContainerDark = WarmOrangeContainerDarkTheme
+val OnCoralContainerDark = OnWarmOrangeContainerDarkTheme
 
-val BackgroundDark = Color(0xFF0E1821)
-val SurfaceDark = Color(0xFF15222E)
-val SurfaceVariantDark = Color(0xFF213140)
-val OnSurfaceVariantDark = Color(0xFFC2CFD9)
+val NavyGradientStart = ForestGreen
+val NavyGradientMid = ForestGreen
+val NavyGradientEnd = ForestGreenDark
 
-// Brand gradients & semantic accents
-val NavyGradientStart = Color(0xFF1F496B)
-val NavyGradientMid = Color(0xFF193D5A)
-val NavyGradientEnd = StayNavy
-
-val StarGold = Color(0xFFF2A33C)
-val ConfirmedGreen = Color(0xFF1B7B58)
-val ConfirmedGreenBg = Color(0xFFE0F3EB)
-val CancelledRed = Color(0xFFC93B32)
-val CancelledRedBg = Color(0xFFFCE6E4)
+val StarGold = WarmOrange
+val ConfirmedGreen = StatusConfirmedText
+val ConfirmedGreenBg = StatusConfirmedBg
+val CancelledRed = StatusRejectedText
+val CancelledRedBg = StatusRejectedBg

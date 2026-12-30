@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,11 +27,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stayease.R
 import com.example.stayease.model.Listing
@@ -38,13 +37,13 @@ import com.example.stayease.model.StayType
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.ListingCardItem
 import com.example.stayease.ui.components.StayEaseScreenHeader
-import com.example.stayease.ui.theme.BackgroundLight
-import com.example.stayease.ui.theme.CoralContainerLight
-import com.example.stayease.ui.theme.InkPrimary
-import com.example.stayease.ui.theme.InkSecondary
-import com.example.stayease.ui.theme.NavyPrimaryLight
-import com.example.stayease.ui.theme.StayCoral
+import com.example.stayease.ui.theme.AppBackground
+import com.example.stayease.ui.theme.ForestGreen
+import com.example.stayease.ui.theme.SoftSageLight
+import com.example.stayease.ui.theme.StayEaseSpacing
 import com.example.stayease.ui.theme.StayEaseTheme
+import com.example.stayease.ui.theme.TextPrimary
+import com.example.stayease.ui.theme.TextSecondary
 
 @Composable
 fun SavedStaysScreen(
@@ -72,13 +71,19 @@ private fun SavedStaysContent(
     onExploreClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val subtitle = when (savedListings.size) {
+        0 -> "Save rooms you want to compare later"
+        1 -> "1 saved property"
+        else -> "${savedListings.size} saved properties"
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = BackgroundLight,
+        containerColor = AppBackground,
         topBar = {
             StayEaseScreenHeader(
-                title = "Saved Stays",
-                onBackClick = onExploreClick,
+                title = "Favorites",
+                subtitle = subtitle,
             )
         },
     ) { innerPadding ->
@@ -87,52 +92,51 @@ private fun SavedStaysContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .padding(horizontal = 24.dp, vertical = 24.dp),
+                    .padding(horizontal = 32.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = CoralContainerLight,
-                        modifier = Modifier.size(88.dp),
+                        color = SoftSageLight,
+                        modifier = Modifier.size(72.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Outlined.FavoriteBorder,
-                                contentDescription = "No saved stays",
-                                tint = StayCoral,
-                                modifier = Modifier.size(44.dp),
+                                contentDescription = "No saved properties",
+                                tint = ForestGreen,
+                                modifier = Modifier.size(32.dp),
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "No saved stays yet",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = InkPrimary,
+                        text = "No favorites yet",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary,
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Tap the heart icon on any hotel, homestay, or guesthouse to save it here for later.",
-                        fontSize = 14.sp,
-                        color = InkSecondary,
+                        text = "Tap the heart icon on any property to keep your shortlisted rooms in one place.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary,
                         textAlign = TextAlign.Center,
                     )
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Button(
                         onClick = onExploreClick,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = NavyPrimaryLight),
+                        shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ForestGreen,
+                            contentColor = Color.White,
+                        ),
+                        modifier = Modifier.height(StayEaseSpacing.buttonHeight),
                     ) {
                         Text(
-                            text = "Explore Stays",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            text = "Explore Rooms",
+                            style = MaterialTheme.typography.labelLarge,
                         )
                     }
                 }
@@ -142,7 +146,13 @@ private fun SavedStaysContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                contentPadding = PaddingValues(top = 8.dp, bottom = 104.dp),
+                contentPadding = PaddingValues(
+                    start = StayEaseSpacing.screenHorizontal,
+                    end = StayEaseSpacing.screenHorizontal,
+                    top = 16.dp,
+                    bottom = 104.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 items(
                     items = savedListings,
@@ -160,47 +170,47 @@ private fun SavedStaysContent(
     }
 }
 
-@Preview(showBackground = true, showSystemUi = true, name = "1. Saved Stays - Populated")
+@Preview(showBackground = true, showSystemUi = true, name = "1. Favorites - Populated")
 @Composable
 private fun SavedStaysPopulatedPreview() {
     val samples = listOf(
         Listing(
             id = "s1",
+            title = "BKK1 Courtyard Guesthouse",
+            type = StayType.GUESTHOUSE,
+            city = "Phnom Penh",
+            address = "Street 306, Boeung Keng Kang 1, Phnom Penh",
+            latitude = 11.5515,
+            longitude = 104.9255,
+            pricePerNightUsd = 32,
+            maxGuests = 2,
+            rating = 4.8,
+            description = "Quiet sunlit room in BKK1.",
+            amenities = listOf("Free Wi-Fi", "Work Desk"),
+            cancellationPolicy = "Free cancellation up to 12h.",
+            photoUrls = listOf(R.drawable.stay_room_city_view),
+            isAvailable = true,
+            hostName = "Kosal Residence",
+            isFeatured = true,
+            discountPercent = 15,
+        ),
+        Listing(
+            id = "s2",
             title = "Mekong Breeze Boutique Hotel",
             type = StayType.HOTEL,
             city = "Phnom Penh",
-            address = "Sisowath Quay, Phnom Penh",
+            address = "Sisowath Quay, Daun Penh, Phnom Penh",
             latitude = 11.5681,
             longitude = 104.9317,
             pricePerNightUsd = 58,
             maxGuests = 4,
-            rating = 4.8,
-            description = "Boutique hotel overlooking the riverfront.",
+            rating = 4.9,
+            description = "Riverfront boutique hotel.",
             amenities = listOf("Free Wi-Fi", "Rooftop Pool"),
             cancellationPolicy = "Free cancellation up to 24h.",
             photoUrls = listOf(R.drawable.stay_rooftop_pool),
             isAvailable = true,
-            hostName = "Dara Hospitality Group",
-            isFeatured = true,
-            discountPercent = 20,
-        ),
-        Listing(
-            id = "s2",
-            title = "Angkor Lotus Garden Homestay",
-            type = StayType.HOMESTAY,
-            city = "Siem Reap",
-            address = "Wat Bo Village, Siem Reap",
-            latitude = 13.3633,
-            longitude = 103.8564,
-            pricePerNightUsd = 26,
-            maxGuests = 4,
-            rating = 4.9,
-            description = "Warm Khmer wooden homestay with tropical garden.",
-            amenities = listOf("Free Wi-Fi", "Breakfast Included"),
-            cancellationPolicy = "Free cancellation up to 24h.",
-            photoUrls = listOf(R.drawable.stay_room_wood_headboard),
-            isAvailable = true,
-            hostName = "Sophea & Family",
+            hostName = "Dara Hospitality",
             isFeatured = true,
         ),
     )
@@ -214,7 +224,7 @@ private fun SavedStaysPopulatedPreview() {
     }
 }
 
-@Preview(showBackground = true, showSystemUi = true, name = "2. Saved Stays - Empty")
+@Preview(showBackground = true, showSystemUi = true, name = "2. Favorites - Empty")
 @Composable
 private fun SavedStaysEmptyPreview() {
     StayEaseTheme {

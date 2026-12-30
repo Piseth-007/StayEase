@@ -5,7 +5,7 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Quiet Threshold: Crisp White Archway (Safe Zone) -->
+    <!-- StayEase Archway (Safe Zone) -->
     <path
         android:pathData="M37.6875,73.125V50.625A16.3125,16.3125 0 0,1 70.3125,50.625V73.125"
         android:strokeColor="#FFFFFF"
@@ -13,10 +13,10 @@
         android:strokeLineJoin="round"
         android:strokeWidth="6.46875" />
 
-    <!-- Warm Coral Checkmark (#FF6F59) -->
+    <!-- Subtle Warm Orange Checkmark (#E7A45B) -->
     <path
         android:pathData="M47.25,59.0625l5.0625,5.0625l8.71875,-9.84375"
-        android:strokeColor="#FF6F59"
+        android:strokeColor="#E7A45B"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="5.90625" />

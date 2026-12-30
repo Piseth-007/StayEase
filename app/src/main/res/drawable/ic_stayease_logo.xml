@@ -5,12 +5,12 @@
     android:viewportWidth="512"
     android:viewportHeight="512">
 
-    <!-- Deep Harbor Navy Squircle Badge -->
+    <!-- Forest Green Squircle Badge -->
     <path
-        android:fillColor="#14324A"
+        android:fillColor="#315C50"
         android:pathData="M116,0H396A116,116 0 0,1 512,116V396A116,116 0 0,1 396,512H116A116,116 0 0,1 0,396V116A116,116 0 0,1 116,0Z" />
 
-    <!-- White Arch -->
+    <!-- Clean White Doorway Arch -->
     <path
         android:pathData="M140,392V232A116,116 0 0,1 372,232V392"
         android:strokeColor="#FFFFFF"
@@ -18,10 +18,10 @@
         android:strokeLineJoin="round"
         android:strokeWidth="46" />
 
-    <!-- Warm Coral Checkmark -->
+    <!-- Subtle Warm Orange Checkmark -->
     <path
         android:pathData="M208,292l36,36l62,-70"
-        android:strokeColor="#FF6F59"
+        android:strokeColor="#E7A45B"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="42" />

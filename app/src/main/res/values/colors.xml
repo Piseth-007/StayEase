@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- StayEase "Quiet Threshold" Palette: Deep Harbor Navy, Warm Coral & Soft Ivory -->
-    <color name="navy_primary">#FF14324A</color>
-    <color name="navy_dark">#FF0C2030</color>
-    <color name="navy_light">#FFE2EBF2</color>
-    <color name="coral_accent">#FFFF6F59</color>
-    <color name="coral_light">#FFFFEAE5</color>
-    <color name="ivory_background">#FFF7F3EC</color>
-    <color name="gold_accent">#FFFF6F59</color>
-    <color name="gold_light">#FFFFEAE5</color>
-    <color name="black">#FF142636</color>
+    <!-- StayEase Modern Natural Palette: Forest Green, Soft Sage & Warm Orange -->
+    <color name="navy_primary">#FF315C50</color>
+    <color name="navy_dark">#FF23443B</color>
+    <color name="navy_light">#FFDCE9E2</color>
+    <color name="coral_accent">#FFE7A45B</color>
+    <color name="coral_light">#FFFCF3E8</color>
+    <color name="ivory_background">#FFF8F9F7</color>
+    <color name="gold_accent">#FFE7A45B</color>
+    <color name="gold_light">#FFFCF3E8</color>
+    <color name="black">#FF252925</color>
     <color name="white">#FFFFFFFF</color>
 </resources>

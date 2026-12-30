@@ -1,25 +1,30 @@
 package com.example.stayease.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Luggage
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.automirrored.outlined.EventNote
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,15 +33,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stayease.R
 import com.example.stayease.model.Booking
@@ -44,20 +48,26 @@ import com.example.stayease.model.BookingStatus
 import com.example.stayease.model.StayType
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.BookingCardItem
+import com.example.stayease.ui.components.BookingDisplayStatus
+import com.example.stayease.ui.components.FilterOptionChip
 import com.example.stayease.ui.components.StayEaseScreenHeader
-import com.example.stayease.ui.theme.BackgroundLight
-import com.example.stayease.ui.theme.CancelledRed
-import com.example.stayease.ui.theme.InkPrimary
-import com.example.stayease.ui.theme.InkSecondary
-import com.example.stayease.ui.theme.NavyContainerLight
-import com.example.stayease.ui.theme.NavyPrimaryLight
+import com.example.stayease.ui.components.toDisplayStatus
+import com.example.stayease.ui.theme.AppBackground
+import com.example.stayease.ui.theme.AppSurface
+import com.example.stayease.ui.theme.ForestGreen
+import com.example.stayease.ui.theme.SoftSageLight
+import com.example.stayease.ui.theme.StatusRejectedText
+import com.example.stayease.ui.theme.StayEaseSpacing
 import com.example.stayease.ui.theme.StayEaseTheme
+import com.example.stayease.ui.theme.TextPrimary
+import com.example.stayease.ui.theme.TextSecondary
 import java.time.LocalDate
 
 @Composable
 fun MyTripsScreen(
     viewModel: StayEaseViewModel,
-    onBackClick: () -> Unit,
+    onExploreClick: () -> Unit,
+    onListingClick: (listingId: String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val bookings by viewModel.bookings.collectAsStateWithLifecycle()
@@ -65,7 +75,8 @@ fun MyTripsScreen(
     MyTripsContent(
         bookings = bookings,
         onCancelBooking = viewModel::cancelBooking,
-        onBackClick = onBackClick,
+        onExploreClick = onExploreClick,
+        onListingClick = onListingClick,
         modifier = modifier,
     )
 }
@@ -74,37 +85,50 @@ fun MyTripsScreen(
 private fun MyTripsContent(
     bookings: List<Booking>,
     onCancelBooking: (String) -> Unit,
-    onBackClick: () -> Unit,
+    onExploreClick: () -> Unit,
+    onListingClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var bookingToCancel by remember { mutableStateOf<Booking?>(null) }
+    var selectedStatus by rememberSaveable { mutableStateOf<BookingDisplayStatus?>(null) }
+
+    val filteredBookings = remember(bookings, selectedStatus) {
+        if (selectedStatus == null) {
+            bookings
+        } else {
+            bookings.filter { it.toDisplayStatus() == selectedStatus }
+        }
+    }
+
+    val statusCounts = remember(bookings) {
+        bookings.groupingBy { it.toDisplayStatus() }.eachCount()
+    }
 
     bookingToCancel?.let { booking ->
         AlertDialog(
             onDismissRequest = { bookingToCancel = null },
-            containerColor = Color.White,
-            shape = RoundedCornerShape(16.dp),
+            containerColor = AppSurface,
+            shape = RoundedCornerShape(20.dp),
             icon = {
                 Icon(
-                    imageVector = Icons.Default.Warning,
+                    imageVector = Icons.Outlined.WarningAmber,
                     contentDescription = "Confirm cancellation",
-                    tint = CancelledRed,
+                    tint = StatusRejectedText,
                     modifier = Modifier.size(28.dp),
                 )
             },
             title = {
                 Text(
-                    text = "Cancel Booking?",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = InkPrimary,
+                    text = "Cancel booking?",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary,
                 )
             },
             text = {
                 Text(
-                    text = "Are you sure you want to cancel your booking at ${booking.listingTitle} (Ref: ${booking.referenceCode})? This action cannot be undone.",
-                    fontSize = 14.sp,
-                    color = InkSecondary,
+                    text = "Are you sure you want to cancel your booking at ${booking.listingTitle} (Ref: ${booking.referenceCode})? This cannot be undone.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
                 )
             },
             confirmButton = {
@@ -113,126 +137,194 @@ private fun MyTripsContent(
                         onCancelBooking(booking.id)
                         bookingToCancel = null
                     },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CancelledRed),
+                    shape = RoundedCornerShape(StayEaseSpacing.chipRadius),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = StatusRejectedText,
+                        contentColor = Color.White,
+                    ),
                 ) {
-                    Text(
-                        text = "Yes, Cancel",
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                    )
+                    Text("Cancel Booking", style = MaterialTheme.typography.labelLarge)
                 }
             },
             dismissButton = {
-                TextButton(
-                    onClick = { bookingToCancel = null },
-                ) {
-                    Text(
-                        text = "Keep Booking",
-                        fontWeight = FontWeight.SemiBold,
-                        color = NavyPrimaryLight,
-                    )
+                TextButton(onClick = { bookingToCancel = null }) {
+                    Text("Keep Booking", color = TextSecondary)
                 }
             },
         )
     }
 
+    val subtitle = when (bookings.size) {
+        0 -> "Track your upcoming and past stays"
+        1 -> "1 booking"
+        else -> "${bookings.size} bookings"
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = BackgroundLight,
+        containerColor = AppBackground,
         topBar = {
             StayEaseScreenHeader(
-                title = "My Trips",
-                onBackClick = onBackClick,
+                title = "My Bookings",
+                subtitle = subtitle,
             )
         },
     ) { innerPadding ->
-        if (bookings.isEmpty()) {
-            Box(
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            // Restrained Status Filter Strip (All, Pending, Confirmed, Completed, Cancelled, Rejected)
+            Row(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = StayEaseSpacing.screenHorizontal, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(StayEaseSpacing.sm),
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                FilterOptionChip(
+                    label = if (bookings.isNotEmpty()) "All (${bookings.size})" else "All",
+                    selected = selectedStatus == null,
+                    onClick = { selectedStatus = null },
+                )
+                BookingDisplayStatus.entries.forEach { status ->
+                    val count = statusCounts[status] ?: 0
+                    FilterOptionChip(
+                        label = if (count > 0) "${status.label} ($count)" else status.label,
+                        selected = selectedStatus == status,
+                        onClick = {
+                            selectedStatus = if (selectedStatus == status) null else status
+                        },
+                    )
+                }
+            }
+
+            if (filteredBookings.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 32.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = NavyContainerLight,
-                        modifier = Modifier.size(88.dp),
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Luggage,
-                                contentDescription = "No Trips",
-                                tint = NavyPrimaryLight,
-                                modifier = Modifier.size(44.dp),
+                        Surface(
+                            shape = CircleShape,
+                            color = SoftSageLight,
+                            modifier = Modifier.size(72.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.EventNote,
+                                    contentDescription = "No bookings",
+                                    tint = ForestGreen,
+                                    modifier = Modifier.size(32.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            text = if (selectedStatus == null) {
+                                "No bookings yet"
+                            } else {
+                                "No ${selectedStatus!!.label.lowercase()} bookings"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary,
+                        )
+                        Text(
+                            text = if (selectedStatus == null) {
+                                "Browse available rooms across Phnom Penh and Cambodia to make your first booking."
+                            } else {
+                                "Bookings with ${selectedStatus!!.label.lowercase()} status will appear here."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextSecondary,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Button(
+                            onClick = {
+                                if (selectedStatus != null) {
+                                    selectedStatus = null
+                                } else {
+                                    onExploreClick()
+                                }
+                            },
+                            shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ForestGreen,
+                                contentColor = Color.White,
+                            ),
+                            modifier = Modifier.height(StayEaseSpacing.buttonHeight),
+                        ) {
+                            Text(
+                                text = if (selectedStatus != null) "Show All Bookings" else "Explore Rooms",
+                                style = MaterialTheme.typography.labelLarge,
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = "No trips booked yet",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = InkPrimary,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Search for hotels, homestays, or guesthouses across Cambodia and make your instant booking today!",
-                        fontSize = 14.sp,
-                        color = InkSecondary,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Button(
-                        onClick = onBackClick,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = NavyPrimaryLight),
-                    ) {
-                        Text(
-                            text = "Explore Stays",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = StayEaseSpacing.screenHorizontal,
+                        end = StayEaseSpacing.screenHorizontal,
+                        top = 4.dp,
+                        bottom = 104.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    items(
+                        items = filteredBookings,
+                        key = { it.id },
+                    ) { booking ->
+                        BookingCardItem(
+                            booking = booking,
+                            onCancelClick = { bookingToCancel = booking },
+                            onListingClick = { onListingClick(booking.listingId) },
                         )
                     }
-                }
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(top = 8.dp, bottom = 104.dp),
-            ) {
-                items(
-                    items = bookings,
-                    key = { it.id },
-                ) { booking ->
-                    BookingCardItem(
-                        booking = booking,
-                        onCancelClick = {
-                            bookingToCancel = booking
-                        },
-                    )
                 }
             }
         }
     }
 }
 
-@Preview(showBackground = true, showSystemUi = true, name = "1. My Trips - Populated")
+@Preview(showBackground = true, showSystemUi = true, name = "1. My Bookings - Populated")
 @Composable
 private fun MyTripsPopulatedPreview() {
     val sampleBookings = listOf(
         Booking(
             id = "b1",
-            referenceCode = "SE-8824KP",
+            referenceCode = "SE-8824PP",
             listingId = "stay-pp-1",
+            listingTitle = "BKK1 Courtyard Guesthouse",
+            listingCity = "Phnom Penh",
+            listingPhotoUrl = R.drawable.stay_room_city_view,
+            listingType = StayType.GUESTHOUSE,
+            roomId = "stay-pp-2-studio",
+            roomName = "Courtyard Studio Queen",
+            userId = "u1",
+            guestName = "Sokha Chan",
+            guestEmail = "sokha@stayease.kh",
+            guestPhone = "+855 12 345 678",
+            checkInDate = LocalDate.now().plusDays(4),
+            checkOutDate = LocalDate.now().plusDays(7),
+            guestsCount = 2,
+            pricePerNightUsd = 32,
+            totalNights = 3,
+            totalPriceUsd = 96,
+            status = BookingStatus.CONFIRMED,
+            createdAtLabel = "29 Dec 2026",
+        ),
+        Booking(
+            id = "b2",
+            referenceCode = "SE-4190SR",
+            listingId = "stay-sr-1",
             listingTitle = "Mekong Breeze Boutique Hotel",
             listingCity = "Phnom Penh",
             listingPhotoUrl = R.drawable.stay_rooftop_pool,
@@ -242,35 +334,34 @@ private fun MyTripsPopulatedPreview() {
             userId = "u1",
             guestName = "Sokha Chan",
             guestEmail = "sokha@stayease.kh",
-            guestPhone = "+855 12 345 678",
-            checkInDate = LocalDate.of(2027, 1, 6),
-            checkOutDate = LocalDate.of(2027, 1, 9),
+            checkInDate = LocalDate.now().minusDays(10),
+            checkOutDate = LocalDate.now().minusDays(7),
             guestsCount = 2,
             pricePerNightUsd = 58,
             totalNights = 3,
             totalPriceUsd = 174,
             status = BookingStatus.CONFIRMED,
-            createdAtLabel = "27 Dec 2026",
+            createdAtLabel = "15 Dec 2026",
         ),
         Booking(
-            id = "b2",
-            referenceCode = "SE-4190SR",
-            listingId = "stay-sr-1",
-            listingTitle = "Angkor Lotus Garden Homestay",
-            listingCity = "Siem Reap",
-            listingPhotoUrl = R.drawable.stay_room_wood_headboard,
-            listingType = StayType.HOMESTAY,
-            roomId = "stay-sr-1-garden",
-            roomName = "Garden View Wooden Suite",
+            id = "b3",
+            referenceCode = "SE-3012KP",
+            listingId = "stay-kp-1",
+            listingTitle = "Kampot Riverfront Guesthouse",
+            listingCity = "Kampot",
+            listingPhotoUrl = R.drawable.stay_room_balcony,
+            listingType = StayType.GUESTHOUSE,
+            roomId = "stay-kp-1-balcony",
+            roomName = "Riverside Balcony Room",
             userId = "u1",
             guestName = "Sokha Chan",
             guestEmail = "sokha@stayease.kh",
-            checkInDate = LocalDate.of(2027, 1, 15),
-            checkOutDate = LocalDate.of(2027, 1, 17),
+            checkInDate = LocalDate.now().plusDays(14),
+            checkOutDate = LocalDate.now().plusDays(16),
             guestsCount = 2,
-            pricePerNightUsd = 26,
+            pricePerNightUsd = 34,
             totalNights = 2,
-            totalPriceUsd = 52,
+            totalPriceUsd = 68,
             status = BookingStatus.CANCELLED,
             createdAtLabel = "25 Dec 2026",
         ),
@@ -279,19 +370,21 @@ private fun MyTripsPopulatedPreview() {
         MyTripsContent(
             bookings = sampleBookings,
             onCancelBooking = {},
-            onBackClick = {},
+            onExploreClick = {},
+            onListingClick = {},
         )
     }
 }
 
-@Preview(showBackground = true, showSystemUi = true, name = "2. My Trips - Empty")
+@Preview(showBackground = true, showSystemUi = true, name = "2. My Bookings - Empty")
 @Composable
 private fun MyTripsEmptyPreview() {
     StayEaseTheme {
         MyTripsContent(
             bookings = emptyList(),
             onCancelBooking = {},
-            onBackClick = {},
+            onExploreClick = {},
+            onListingClick = {},
         )
     }
 }

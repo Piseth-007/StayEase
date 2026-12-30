@@ -1,11 +1,6 @@
 package com.example.stayease.ui.screens
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -20,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -31,12 +25,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,6 +38,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -53,6 +48,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -60,9 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -86,17 +80,19 @@ import com.example.stayease.data.firebase.GoogleTokenResult
 import com.example.stayease.model.User
 import com.example.stayease.ui.components.StayEaseLogoMark
 import com.example.stayease.ui.components.StayEaseWordmark
-import com.example.stayease.ui.theme.BackgroundLight
-import com.example.stayease.ui.theme.CancelledRed
-import com.example.stayease.ui.theme.CancelledRedBg
-import com.example.stayease.ui.theme.InkPrimary
-import com.example.stayease.ui.theme.InkSecondary
-import com.example.stayease.ui.theme.NavyPrimaryLight
-import com.example.stayease.ui.theme.OutlineIvory
-import com.example.stayease.ui.theme.StayCoral
+import com.example.stayease.ui.theme.AppBackground
+import com.example.stayease.ui.theme.AppSurface
+import com.example.stayease.ui.theme.AppSurfaceSubtle
+import com.example.stayease.ui.theme.BorderLight
+import com.example.stayease.ui.theme.DividerLight
+import com.example.stayease.ui.theme.ForestGreen
+import com.example.stayease.ui.theme.StatusConfirmedText
+import com.example.stayease.ui.theme.StatusRejectedBg
+import com.example.stayease.ui.theme.StatusRejectedText
+import com.example.stayease.ui.theme.StayEaseSpacing
 import com.example.stayease.ui.theme.StayEaseTheme
-import com.example.stayease.ui.theme.StayNavy
-import com.example.stayease.ui.theme.SurfaceVariantLight
+import com.example.stayease.ui.theme.TextPrimary
+import com.example.stayease.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
 
 @Composable
@@ -189,9 +185,8 @@ private fun formatAuthError(error: Throwable): String {
         "email address is already in use" in lower ||
             "already exists" in lower -> "An account with this email already exists."
         "badly formatted" in lower -> "Please enter a valid email address."
-        "at least 6 characters" in lower || "weak-password" in lower -> "Password must be at least 6 characters."
-        "network error" in lower || "unable to resolve host" in lower -> "No internet connection. Please check your network."
-        "too many" in lower -> "Too many attempts. Please wait a moment and try again."
+        "network" in lower -> "Network connection error. Please check your internet and retry."
+        "too-many-requests" in lower -> "Too many attempts. Please wait a moment and try again."
         raw.isNotBlank() -> raw
         else -> "Authentication failed. Please try again."
     }
@@ -230,7 +225,7 @@ fun SignInScreenContent(
     }
 
     val submitAction = {
-        if (!isLoading) {
+        if (!isBusy) {
             focusManager.clearFocus()
             val cleanEmail = email.trim()
             if (isCreateAccount) {
@@ -258,146 +253,77 @@ fun SignInScreenContent(
     }
 
     val textFieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = StayNavy,
-        unfocusedBorderColor = OutlineIvory,
-        focusedLabelColor = StayNavy,
-        unfocusedLabelColor = InkSecondary,
-        cursorColor = StayNavy,
-        focusedContainerColor = Color.White,
-        unfocusedContainerColor = Color(0xFFFAF8F4),
-        focusedTextColor = InkPrimary,
-        unfocusedTextColor = InkPrimary,
+        focusedBorderColor = ForestGreen,
+        unfocusedBorderColor = BorderLight,
+        focusedLabelColor = ForestGreen,
+        unfocusedLabelColor = TextSecondary,
+        cursorColor = ForestGreen,
+        focusedContainerColor = AppSurface,
+        unfocusedContainerColor = AppSurface,
+        focusedTextColor = TextPrimary,
+        unfocusedTextColor = TextPrimary,
     )
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(BackgroundLight)
+            .background(AppBackground)
+            .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        // 1. Clean Brand Hero Header
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(228.dp),
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.stay_rooftop_pool),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xCC14324A),
-                                Color(0xE014324A),
-                                Color(0xF50E2436),
-                            )
-                        )
-                    )
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .padding(horizontal = 22.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
+        // 1. Clean Natural Brand Header (No heavy dark photo overlay)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        StayEaseLogoMark(size = 38.dp)
-                        StayEaseWordmark(fontSize = 22.sp, onDarkSurface = true)
-                    }
+                StayEaseLogoMark(size = 42.dp)
+                StayEaseWordmark(fontSize = 24.sp)
+            }
 
-                    Surface(
-                        onClick = onContinueAsGuest,
-                        enabled = !isLoading,
-                        shape = RoundedCornerShape(999.dp),
-                        color = Color.White.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
-                    ) {
-                        Text(
-                            text = "Browse",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                        )
-                    }
-                }
-
-                AnimatedContent(
-                    targetState = isCreateAccount,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "authHeaderCopy",
-                ) { creating ->
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.padding(bottom = 14.dp),
-                    ) {
-                        Text(
-                            text = if (creating) "Create account" else "Welcome back",
-                            fontSize = 27.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            letterSpacing = (-0.4).sp,
-                        )
-                        Text(
-                            text = if (creating) {
-                                "Book boutique hotels & resorts across Cambodia"
-                            } else {
-                                "Sign in to manage your trips and saved stays"
-                            },
-                            fontSize = 14.sp,
-                            color = Color.White.copy(alpha = 0.84f),
-                        )
-                    }
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = if (isCreateAccount) "Create your account" else "Welcome back",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = TextPrimary,
+                )
+                Text(
+                    text = if (isCreateAccount) {
+                        "Join StayEase to save rooms and track bookings across Cambodia."
+                    } else {
+                        "Sign in to manage your bookings and saved rooms."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                )
             }
         }
 
-        // 2. Clean Elevated Auth Card
+        // 2. Clean Auth Form Container
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .offset(y = (-22).dp)
-                .padding(horizontal = 18.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = Color.White,
-            shadowElevation = 6.dp,
-            border = BorderStroke(1.dp, OutlineIvory),
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(StayEaseSpacing.cardRadius),
+            color = AppSurface,
+            border = BorderStroke(1.dp, BorderLight),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 22.dp),
+                    .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 AuthModeSwitcher(
                     isCreateAccount = isCreateAccount,
-                    enabled = !isLoading,
+                    enabled = !isBusy,
                     onModeSelected = { selected ->
                         isCreateAccount = selected
                         clearErrors()
                     },
                 )
-
-                Spacer(modifier = Modifier.height(2.dp))
 
                 AnimatedVisibility(visible = isCreateAccount) {
                     OutlinedTextField(
@@ -406,19 +332,19 @@ fun SignInScreenContent(
                             fullName = it
                             clearErrors()
                         },
-                        enabled = !isLoading,
+                        enabled = !isBusy,
                         label = { Text("Full Name") },
-                        placeholder = { Text("e.g. Sokha Chan", color = InkSecondary.copy(alpha = 0.55f)) },
+                        placeholder = { Text("e.g. Sokha Chan") },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Outlined.Person,
                                 contentDescription = null,
-                                tint = InkSecondary,
+                                tint = TextSecondary,
                                 modifier = Modifier.size(20.dp),
                             )
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
                         colors = textFieldColors,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Text,
@@ -437,19 +363,19 @@ fun SignInScreenContent(
                         email = it
                         clearErrors()
                     },
-                    enabled = !isLoading,
+                    enabled = !isBusy,
                     label = { Text("Email Address") },
-                    placeholder = { Text("name@example.com", color = InkSecondary.copy(alpha = 0.55f)) },
+                    placeholder = { Text("name@example.com") },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.Email,
                             contentDescription = null,
-                            tint = InkSecondary,
+                            tint = TextSecondary,
                             modifier = Modifier.size(20.dp),
                         )
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
                     colors = textFieldColors,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Email,
@@ -467,19 +393,16 @@ fun SignInScreenContent(
                         password = it
                         clearErrors()
                     },
-                    enabled = !isLoading,
+                    enabled = !isBusy,
                     label = { Text("Password") },
                     placeholder = {
-                        Text(
-                            text = if (isCreateAccount) "Minimum 6 characters" else "Enter your password",
-                            color = InkSecondary.copy(alpha = 0.55f),
-                        )
+                        Text(if (isCreateAccount) "Minimum 6 characters" else "Enter your password")
                     },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.Lock,
                             contentDescription = null,
-                            tint = InkSecondary,
+                            tint = TextSecondary,
                             modifier = Modifier.size(20.dp),
                         )
                     },
@@ -487,13 +410,9 @@ fun SignInScreenContent(
                         {
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                 Icon(
-                                    imageVector = if (passwordVisible) {
-                                        Icons.Default.VisibilityOff
-                                    } else {
-                                        Icons.Default.Visibility
-                                    },
+                                    imageVector = if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                                     contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                                    tint = InkSecondary,
+                                    tint = TextSecondary,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
@@ -501,13 +420,9 @@ fun SignInScreenContent(
                     } else {
                         null
                     },
-                    visualTransformation = if (passwordVisible) {
-                        VisualTransformation.None
-                    } else {
-                        PasswordVisualTransformation()
-                    },
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
                     colors = textFieldColors,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
@@ -527,14 +442,14 @@ fun SignInScreenContent(
                             confirmPassword = it
                             clearErrors()
                         },
-                        enabled = !isLoading,
+                        enabled = !isBusy,
                         label = { Text("Confirm Password") },
-                        placeholder = { Text("Re-enter password", color = InkSecondary.copy(alpha = 0.55f)) },
+                        placeholder = { Text("Re-enter password") },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Outlined.Lock,
                                 contentDescription = null,
-                                tint = InkSecondary,
+                                tint = TextSecondary,
                                 modifier = Modifier.size(20.dp),
                             )
                         },
@@ -542,13 +457,9 @@ fun SignInScreenContent(
                             {
                                 IconButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
                                     Icon(
-                                        imageVector = if (confirmPasswordVisible) {
-                                            Icons.Default.VisibilityOff
-                                        } else {
-                                            Icons.Default.Visibility
-                                        },
+                                        imageVector = if (confirmPasswordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                                         contentDescription = if (confirmPasswordVisible) "Hide password" else "Show password",
-                                        tint = InkSecondary,
+                                        tint = TextSecondary,
                                         modifier = Modifier.size(20.dp),
                                     )
                                 }
@@ -556,21 +467,15 @@ fun SignInScreenContent(
                         } else {
                             null
                         },
-                        visualTransformation = if (confirmPasswordVisible) {
-                            VisualTransformation.None
-                        } else {
-                            PasswordVisualTransformation()
-                        },
+                        visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
                         colors = textFieldColors,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Password,
                             imeAction = ImeAction.Done,
                         ),
-                        keyboardActions = KeyboardActions(
-                            onDone = { submitAction() },
-                        ),
+                        keyboardActions = KeyboardActions(onDone = { submitAction() }),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -582,22 +487,21 @@ fun SignInScreenContent(
                     ) {
                         Text(
                             text = "Forgot password?",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = NavyPrimaryLight,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = ForestGreen,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable(enabled = !isLoading) { showForgotPasswordDialog = true }
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(enabled = !isBusy) { showForgotPasswordDialog = true }
                                 .padding(horizontal = 4.dp, vertical = 2.dp),
                         )
                     }
                 }
 
-                AnimatedVisibility(visible = !displayedError.isNullOrBlank()) {
+                AnimatedVisibility(visible = displayedError != null) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = CancelledRedBg,
+                        shape = RoundedCornerShape(10.dp),
+                        color = StatusRejectedBg,
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -605,16 +509,15 @@ fun SignInScreenContent(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Default.ErrorOutline,
+                                imageVector = Icons.Outlined.ErrorOutline,
                                 contentDescription = null,
-                                tint = CancelledRed,
+                                tint = StatusRejectedText,
                                 modifier = Modifier.size(18.dp),
                             )
                             Text(
                                 text = displayedError.orEmpty(),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = CancelledRed,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = StatusRejectedText,
                             )
                         }
                     }
@@ -625,56 +528,41 @@ fun SignInScreenContent(
                     enabled = !isBusy,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(14.dp),
+                        .height(50.dp),
+                    shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = StayCoral,
+                        containerColor = ForestGreen,
                         contentColor = Color.White,
-                        disabledContainerColor = StayCoral.copy(alpha = 0.65f),
-                        disabledContentColor = Color.White,
                     ),
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.2.dp,
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
                             color = Color.White,
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = if (isCreateAccount) "Creating Account..." else "Signing In...",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
+                            text = if (isCreateAccount) "Creating account..." else "Signing in...",
+                            style = MaterialTheme.typography.labelLarge,
                         )
                     } else {
                         Text(
                             text = if (isCreateAccount) "Create Account" else "Sign In",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }
 
-                // Subtle divider + real Google Sign-In
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    HorizontalDivider(
-                        modifier = Modifier.weight(1f),
-                        color = OutlineIvory,
-                    )
-                    Text(
-                        text = "or",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = InkSecondary,
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.weight(1f),
-                        color = OutlineIvory,
-                    )
+                    HorizontalDivider(modifier = Modifier.weight(1f), color = DividerLight)
+                    Text("or", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                    HorizontalDivider(modifier = Modifier.weight(1f), color = DividerLight)
                 }
 
                 OutlinedButton(
@@ -687,26 +575,21 @@ fun SignInScreenContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, OutlineIvory),
+                    shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
+                    border = BorderStroke(1.dp, BorderLight),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = Color.White,
-                        contentColor = InkPrimary,
+                        containerColor = AppSurface,
+                        contentColor = TextPrimary,
                     ),
                 ) {
                     if (isGoogleLoading) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
-                            color = StayNavy,
+                            color = ForestGreen,
                         )
                         Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Connecting Google...",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = InkPrimary,
-                        )
+                        Text("Connecting Google...", style = MaterialTheme.typography.labelLarge)
                     } else {
                         Image(
                             painter = painterResource(id = R.drawable.ic_google_logo),
@@ -716,38 +599,34 @@ fun SignInScreenContent(
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = "Continue with Google",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = InkPrimary,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = TextPrimary,
                         )
                     }
                 }
             }
         }
 
-        // 3. Minimal Footer Toggle & Guest Option
+        // 3. Footer Mode Switch & Guest Browse
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .offset(y = (-6).dp)
-                .padding(horizontal = 24.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
                 text = buildAnnotatedString {
-                    withStyle(SpanStyle(color = InkSecondary)) {
-                        append(if (isCreateAccount) "Already have an account? " else "New to Stayease? ")
+                    withStyle(SpanStyle(color = TextSecondary)) {
+                        append(if (isCreateAccount) "Already have an account? " else "New to StayEase? ")
                     }
-                    withStyle(SpanStyle(color = StayNavy, fontWeight = FontWeight.Bold)) {
+                    withStyle(SpanStyle(color = ForestGreen, fontWeight = FontWeight.SemiBold)) {
                         append(if (isCreateAccount) "Sign In" else "Create Account")
                     }
                 },
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable(enabled = !isLoading) {
+                    .clickable(enabled = !isBusy) {
                         isCreateAccount = !isCreateAccount
                         clearErrors()
                     }
@@ -756,50 +635,47 @@ fun SignInScreenContent(
 
             TextButton(
                 onClick = onContinueAsGuest,
-                enabled = !isLoading,
+                enabled = !isBusy,
             ) {
                 Text(
                     text = "Continue browsing as Guest",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = InkSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
                 )
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 
     if (showForgotPasswordDialog) {
-        var resetEmail by rememberSaveable { mutableStateOf(email) }
-        var sent by rememberSaveable { mutableStateOf(false) }
-        var sending by rememberSaveable { mutableStateOf(false) }
-        var resetError by rememberSaveable { mutableStateOf<String?>(null) }
+        var resetEmail by remember(email) { mutableStateOf(email) }
+        var resetError by remember { mutableStateOf<String?>(null) }
+        var sending by remember { mutableStateOf(false) }
+        var sent by remember { mutableStateOf(false) }
 
         AlertDialog(
             onDismissRequest = { if (!sending) showForgotPasswordDialog = false },
-            containerColor = Color.White,
-            shape = RoundedCornerShape(18.dp),
+            containerColor = AppSurface,
+            shape = RoundedCornerShape(20.dp),
             title = {
                 Text(
-                    text = if (sent) "Reset Link Sent" else "Reset Password",
-                    fontWeight = FontWeight.Bold,
-                    color = InkPrimary,
+                    text = "Reset Password",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary,
                 )
             },
             text = {
-                if (sent) {
-                    Text(
-                        text = "If an account exists for $resetEmail, you'll receive password reset instructions shortly.",
-                        fontSize = 14.sp,
-                        color = InkSecondary,
-                    )
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (sent) {
+                        Text(
+                            text = "A password reset link has been sent to $resetEmail.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = StatusConfirmedText,
+                        )
+                    } else {
                         Text(
                             text = "Enter your email address and we'll send you a reset link.",
-                            fontSize = 14.sp,
-                            color = InkSecondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextSecondary,
                         )
                         OutlinedTextField(
                             value = resetEmail,
@@ -810,15 +686,15 @@ fun SignInScreenContent(
                             enabled = !sending,
                             label = { Text("Email Address") },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
                             colors = textFieldColors,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         if (!resetError.isNullOrBlank()) {
                             Text(
                                 text = resetError.orEmpty(),
-                                fontSize = 12.sp,
-                                color = CancelledRed,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = StatusRejectedText,
                             )
                         }
                     }
@@ -830,7 +706,7 @@ fun SignInScreenContent(
                         onClick = { showForgotPasswordDialog = false },
                         enabled = !sending,
                     ) {
-                        Text("Cancel", color = InkSecondary)
+                        Text("Cancel", color = TextSecondary)
                     }
                 }
             } else {
@@ -850,18 +726,15 @@ fun SignInScreenContent(
                                 resetError = null
                                 onSendPasswordReset(clean) { success, err ->
                                     sending = false
-                                    if (success) {
-                                        sent = true
-                                    } else {
-                                        resetError = err ?: "Could not send reset email."
-                                    }
+                                    if (success) sent = true
+                                    else resetError = err ?: "Could not send reset email."
                                 }
                             }
                         }
                     },
                     enabled = !sending,
-                    colors = ButtonDefaults.buttonColors(containerColor = StayNavy),
-                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
+                    shape = RoundedCornerShape(StayEaseSpacing.chipRadius),
                 ) {
                     Text(
                         text = when {
@@ -885,8 +758,8 @@ private fun AuthModeSwitcher(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = SurfaceVariantLight,
+        shape = RoundedCornerShape(12.dp),
+        color = AppSurfaceSubtle,
     ) {
         Row(
             modifier = Modifier
@@ -896,22 +769,13 @@ private fun AuthModeSwitcher(
         ) {
             listOf(false to "Sign In", true to "Sign Up").forEach { (mode, label) ->
                 val selected = isCreateAccount == mode
-                val bgColor by animateColorAsState(
-                    targetValue = if (selected) Color.White else Color.Transparent,
-                    label = "authTabBg",
-                )
-                val textColor by animateColorAsState(
-                    targetValue = if (selected) StayNavy else InkSecondary,
-                    label = "authTabText",
-                )
-
                 Surface(
                     onClick = { onModeSelected(mode) },
                     enabled = enabled,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(11.dp),
-                    color = bgColor,
-                    shadowElevation = if (selected) 2.dp else 0.dp,
+                    shape = RoundedCornerShape(9.dp),
+                    color = if (selected) AppSurface else Color.Transparent,
+                    border = if (selected) BorderStroke(1.dp, BorderLight) else null,
                 ) {
                     Box(
                         modifier = Modifier.padding(vertical = 10.dp),
@@ -919,9 +783,9 @@ private fun AuthModeSwitcher(
                     ) {
                         Text(
                             text = label,
-                            fontSize = 14.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = textColor,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) ForestGreen else TextSecondary,
                         )
                     }
                 }

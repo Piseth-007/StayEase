@@ -1,5 +1,6 @@
 package com.example.stayease.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,32 +9,28 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -52,21 +50,31 @@ import com.example.stayease.model.Booking
 import com.example.stayease.model.Listing
 import com.example.stayease.model.calculateNights
 import com.example.stayease.ui.StayEaseViewModel
-import com.example.stayease.ui.components.BookingStatusBadge
+import com.example.stayease.ui.components.BookingDisplayStatusBadge
 import com.example.stayease.ui.components.ListingPhoto
+import com.example.stayease.ui.components.StayEaseScreenHeader
 import com.example.stayease.ui.components.StayTypeBadge
-import com.example.stayease.ui.theme.BackgroundLight
-import com.example.stayease.ui.theme.ConfirmedGreen
-import com.example.stayease.ui.theme.ConfirmedGreenBg
-import com.example.stayease.ui.theme.StayCoral
+import com.example.stayease.ui.components.toDisplayStatus
+import com.example.stayease.ui.theme.AppBackground
+import com.example.stayease.ui.theme.AppSurface
+import com.example.stayease.ui.theme.AppSurfaceSubtle
+import com.example.stayease.ui.theme.BorderLight
+import com.example.stayease.ui.theme.DividerLight
+import com.example.stayease.ui.theme.ForestGreen
+import com.example.stayease.ui.theme.StatusConfirmedBg
+import com.example.stayease.ui.theme.StatusConfirmedText
+import com.example.stayease.ui.theme.StatusRejectedBg
+import com.example.stayease.ui.theme.StatusRejectedText
+import com.example.stayease.ui.theme.StayEaseSpacing
 import com.example.stayease.ui.theme.StayEaseTheme
-import com.example.stayease.ui.theme.StayNavy
+import com.example.stayease.ui.theme.TextPrimary
+import com.example.stayease.ui.theme.TextSecondary
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-private val DateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, dd MMM yyyy")
+private val DateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, dd MMM yyyy", Locale.US)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookingConfirmScreen(
     listingId: String,
@@ -95,88 +103,85 @@ fun BookingConfirmScreen(
     val effectiveRoomName = roomName.ifBlank { selectedRoom?.name ?: "Standard Room" }
     val effectivePriceUsd = roomPriceUsd ?: selectedRoom?.pricePerNightUsd ?: listing?.pricePerNightUsd ?: 0
 
-    var isBooking by remember { mutableStateOf(false) }
+    var isSubmitting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    // Never set to confirmed until backend (Firestore/repository) returns Result.success(booking)
     var confirmedBooking by remember { mutableStateOf(initialConfirmedBooking) }
 
     Scaffold(
-        modifier = modifier,
-        containerColor = BackgroundLight,
+        modifier = modifier.fillMaxSize(),
+        containerColor = AppBackground,
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = StayNavy,
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White,
-                ),
-                title = {
-                    Text(if (confirmedBooking == null) "Confirm booking" else "Booking confirmed")
-                },
-                navigationIcon = {
-                    // After success there is nothing to go back to; use the buttons instead.
-                    if (confirmedBooking == null) {
-                        IconButton(onClick = onBack, enabled = !isBooking) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                        }
-                    }
-                },
+            StayEaseScreenHeader(
+                title = if (confirmedBooking == null) "Review Booking" else "Booking Confirmed",
+                subtitle = if (confirmedBooking == null) "Step 3 of 3" else "Reference ${confirmedBooking?.referenceCode.orEmpty()}",
+                onBackClick = if (confirmedBooking == null) onBack else null,
             )
         },
         bottomBar = {
             if (listing != null) {
                 Surface(
-                    color = Color.White,
-                    shadowElevation = 8.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                    color = AppSurface,
                 ) {
-                    val booking = confirmedBooking
-                    if (booking == null) {
-                        ReviewBottomBar(
-                            totalUsd = calculateNights(checkIn, checkOut) * effectivePriceUsd,
-                            isBooking = isBooking,
-                            onConfirm = {
-                                if (isBooking) return@ReviewBottomBar // ignore double taps
-                                isBooking = true
-                                errorMessage = null
-                                viewModel.createInstantBooking(
-                                    listingId = listing.id,
-                                    checkIn = checkIn,
-                                    checkOut = checkOut,
-                                    guestsCount = guests,
-                                    roomId = selectedRoom?.id ?: roomId,
-                                    roomName = effectiveRoomName,
-                                    roomPriceUsd = effectivePriceUsd,
-                                    guestName = guestName.takeIf { it.isNotBlank() },
-                                    guestEmail = guestEmail.takeIf { it.isNotBlank() },
-                                    guestPhone = guestPhone,
-                                    specialRequests = specialRequests,
-                                ) { result ->
-                                    isBooking = false
-                                    result
-                                        .onSuccess { confirmedBooking = it }
-                                        .onFailure {
-                                            errorMessage = it.message ?: "Booking failed. Please try again."
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        HorizontalDivider(color = BorderLight, thickness = 1.dp)
+                        Box(modifier = Modifier.navigationBarsPadding()) {
+                            val current = confirmedBooking
+                            if (current == null) {
+                                ReviewBottomBar(
+                                    totalUsd = calculateNights(checkIn, checkOut) * effectivePriceUsd,
+                                    isSubmitting = isSubmitting,
+                                    onConfirm = {
+                                        isSubmitting = true
+                                        errorMessage = null
+                                        viewModel.createInstantBooking(
+                                            listingId = listing.id,
+                                            checkIn = checkIn,
+                                            checkOut = checkOut,
+                                            guestsCount = guests,
+                                            roomId = selectedRoom?.id ?: roomId,
+                                            roomName = effectiveRoomName,
+                                            roomPriceUsd = effectivePriceUsd,
+                                            guestName = guestName.ifBlank { null },
+                                            guestEmail = guestEmail.ifBlank { null },
+                                            guestPhone = guestPhone,
+                                            specialRequests = specialRequests,
+                                        ) { result ->
+                                            isSubmitting = false
+                                            result
+                                                .onSuccess { confirmedBooking = it }
+                                                .onFailure {
+                                                    errorMessage = it.message
+                                                        ?: "Could not complete your booking request. Please try again."
+                                                }
                                         }
-                                }
-                            },
-                        )
-                    } else {
-                        SuccessBottomBar(onViewTrips = onViewTrips, onDone = onDone)
+                                    },
+                                )
+                            } else {
+                                SuccessBottomBar(onViewTrips = onViewTrips, onDone = onDone)
+                            }
+                        }
                     }
                 }
             }
         },
-    ) { innerPadding ->
-        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
             when {
                 listing == null -> ListingNotFound(onBack = onBack)
-                confirmedBooking != null -> SuccessContent(booking = confirmedBooking!!)
-                else -> ReviewContent(
+                confirmedBooking != null -> ConfirmedBody(booking = confirmedBooking!!)
+                else -> ReviewBody(
                     listing = listing,
                     roomName = effectiveRoomName,
-                    pricePerNightUsd = effectivePriceUsd,
-                    roomMaxGuests = selectedRoom?.maxGuests ?: listing.maxGuests,
-                    roomPhotoResId = selectedRoom?.photoResId?.takeIf { it != 0 } ?: listing.photoUrls.firstOrNull() ?: 0,
+                    roomPhotoResId = selectedRoom?.photoResId?.takeIf { it != 0 }
+                        ?: listing.photoUrls.firstOrNull() ?: 0,
                     roomPhotoUri = selectedRoom?.photoUri ?: listing.customPhotoUris.firstOrNull(),
+                    pricePerNightUsd = effectivePriceUsd,
                     guestName = guestName,
                     guestEmail = guestEmail,
                     guestPhone = guestPhone,
@@ -192,13 +197,12 @@ fun BookingConfirmScreen(
 }
 
 @Composable
-private fun ReviewContent(
+private fun ReviewBody(
     listing: Listing,
     roomName: String,
-    pricePerNightUsd: Int,
-    roomMaxGuests: Int,
     roomPhotoResId: Int,
     roomPhotoUri: String?,
+    pricePerNightUsd: Int,
     guestName: String,
     guestEmail: String,
     guestPhone: String,
@@ -209,198 +213,293 @@ private fun ReviewContent(
     errorMessage: String?,
 ) {
     val nights = calculateNights(checkIn, checkOut)
-    val total = nights * pricePerNightUsd
+    val roomSubtotal = nights * pricePerNightUsd
+    val totalUsd = roomSubtotal
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(StayEaseSpacing.screenHorizontal),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // Listing & Selected Room summary
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        BookingStepIndicator(currentStep = 3)
+
+        // 1. Selected Property Summary
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(StayEaseSpacing.cardRadius),
+            color = AppSurface,
+            border = BorderStroke(1.dp, BorderLight),
         ) {
-            Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(StayEaseSpacing.md),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 ListingPhoto(
                     photoResId = roomPhotoResId,
                     photoUri = roomPhotoUri,
-                    title = roomName,
+                    title = listing.title,
                     stayType = listing.type,
-                    modifier = Modifier.size(84.dp).clip(RoundedCornerShape(12.dp)),
+                    modifier = Modifier
+                        .size(76.dp)
+                        .clip(RoundedCornerShape(12.dp)),
                 )
-                Column(modifier = Modifier.padding(start = 12.dp)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     StayTypeBadge(type = listing.type)
-                    Spacer(Modifier.height(6.dp))
-                    Text(listing.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        roomName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = StayCoral,
+                        text = listing.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary,
                     )
                     Text(
-                        listing.city,
+                        text = roomName,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = ForestGreen,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = listing.address.ifBlank { listing.city },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextSecondary,
                     )
                 }
             }
         }
 
-        // Guest Details card
+        // 2. Stay Dates & Duration
+        SectionBlock(title = "Rental details") {
+            DetailRow("Check-in", checkIn.format(DateFormat))
+            DetailRow("Check-out", checkOut.format(DateFormat))
+            DetailRow("Duration", "$nights ${if (nights == 1) "night" else "nights"}")
+            DetailRow("Guests", "$guests ${if (guests == 1) "guest" else "guests"}")
+        }
+
+        // 3. Tenant / Guest Details
         if (guestName.isNotBlank() || guestEmail.isNotBlank() || guestPhone.isNotBlank()) {
-            SectionCard(title = "Guest details") {
+            SectionBlock(title = "Tenant details") {
                 if (guestName.isNotBlank()) DetailRow("Full name", guestName)
                 if (guestEmail.isNotBlank()) DetailRow("Email", guestEmail)
                 if (guestPhone.isNotBlank()) DetailRow("Phone", guestPhone)
                 if (specialRequests.isNotBlank()) {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    HorizontalDivider(
+                        color = DividerLight,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                    Text(
+                        text = "Notes",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextSecondary,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = specialRequests,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = TextPrimary,
                     )
                 }
             }
         }
 
-        // Trip details
-        SectionCard(title = "Your trip") {
-            DetailRow("Room", roomName)
-            DetailRow("Check-in", checkIn.format(DateFormat))
-            DetailRow("Check-out", checkOut.format(DateFormat))
-            DetailRow("Nights", nights.toString())
-            DetailRow("Guests", "$guests (max $roomMaxGuests)")
-        }
-
-        // Price breakdown
-        SectionCard(title = "Price details") {
-            DetailRow("$$pricePerNightUsd x $nights night${if (nights > 1) "s" else ""}", "$$total")
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            DetailRow("Total (USD)", "$$total", emphasize = true)
-        }
-
-        SectionCard(title = "Cancellation policy") {
-            Text(
-                listing.cancellationPolicy,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // 4. Transparent Price Breakdown
+        SectionBlock(title = "Price breakdown") {
+            DetailRow("Room rate ($$pricePerNightUsd × $nights ${if (nights == 1) "night" else "nights"})", "$$roomSubtotal USD")
+            DetailRow("Service & booking fee", "$0 (Included)")
+            DetailRow("Taxes & local charges", "Included")
+            HorizontalDivider(
+                color = DividerLight,
+                modifier = Modifier.padding(vertical = 10.dp),
             )
+            DetailRow("Total due", "$$totalUsd USD", emphasize = true)
         }
 
+        // 5. Rental Conditions
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
+            color = AppSurfaceSubtle,
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.VerifiedUser,
+                    contentDescription = null,
+                    tint = ForestGreen,
+                    modifier = Modifier.size(18.dp),
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Cancellation & booking terms",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = TextPrimary,
+                    )
+                    Text(
+                        text = listing.cancellationPolicy.ifBlank {
+                            "Standard booking terms apply. Availability is verified on submission."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                }
+            }
+        }
+
+        // Error Banner (e.g., overlap conflict or sign-in required)
         if (errorMessage != null) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.errorContainer,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
+                color = StatusRejectedBg,
             ) {
-                Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Icon(
-                        Icons.Default.ErrorOutline,
+                        imageVector = Icons.Outlined.ErrorOutline,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                        tint = StatusRejectedText,
+                        modifier = Modifier.size(20.dp),
                     )
-                    Spacer(Modifier.size(8.dp))
                     Text(
-                        errorMessage,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = errorMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = StatusRejectedText,
                     )
                 }
             }
         }
+
+        Spacer(modifier = Modifier.height(8.dp))
     }
 }
 
 @Composable
-private fun ReviewBottomBar(totalUsd: Int, isBooking: Boolean, onConfirm: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+private fun ReviewBottomBar(
+    totalUsd: Int,
+    isSubmitting: Boolean,
+    onConfirm: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = StayEaseSpacing.screenHorizontal, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Column {
-            Text("Total", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("$$totalUsd", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-        }
         Button(
             onClick = onConfirm,
-            enabled = !isBooking,
-            shape = RoundedCornerShape(14.dp),
+            enabled = !isSubmitting,
+            shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
             colors = ButtonDefaults.buttonColors(
-                containerColor = StayCoral,
+                containerColor = ForestGreen,
                 contentColor = Color.White,
             ),
-            modifier = Modifier.height(50.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
         ) {
-            if (isBooking) {
+            if (isSubmitting) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                     strokeWidth = 2.dp,
                     color = Color.White,
                 )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "Confirming availability...",
+                    style = MaterialTheme.typography.labelLarge,
+                )
             } else {
-                Text("Confirm booking", fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Confirm Booking · $$totalUsd USD",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun SuccessContent(booking: Booking) {
+private fun ConfirmedBody(booking: Booking) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(StayEaseSpacing.screenHorizontal),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Spacer(Modifier.height(8.dp))
-        Surface(shape = RoundedCornerShape(999.dp), color = ConfirmedGreenBg) {
-            Icon(
-                Icons.Default.CheckCircle,
-                contentDescription = null,
-                tint = ConfirmedGreen,
-                modifier = Modifier.padding(16.dp).size(56.dp),
-            )
-        }
-        Text("You're all set!", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(
-            "A confirmation was sent to ${booking.guestEmail}",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-
-        SectionCard(title = "Reference") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+        // Honest Backend-Verified Confirmation Banner
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(StayEaseSpacing.cardRadius),
+            color = StatusConfirmedBg,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(booking.referenceCode, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-                BookingStatusBadge(status = booking.status)
+                Surface(
+                    shape = CircleShape,
+                    color = AppSurface,
+                    modifier = Modifier.size(56.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.CheckCircle,
+                            contentDescription = "Booking confirmed",
+                            tint = StatusConfirmedText,
+                            modifier = Modifier.size(32.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = "Your booking is confirmed",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = "Confirmation reference",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary,
+                )
+                Text(
+                    text = booking.referenceCode,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = ForestGreen,
+                )
+                BookingDisplayStatusBadge(status = booking.toDisplayStatus())
             }
         }
 
-        SectionCard(title = booking.listingTitle) {
-            if (booking.roomName.isNotBlank()) {
-                DetailRow("Room", booking.roomName)
-            }
-            DetailRow("Guest", booking.guestName)
-            if (booking.guestPhone.isNotBlank()) {
-                DetailRow("Phone", booking.guestPhone)
-            }
+        SectionBlock(title = booking.listingTitle) {
+            if (booking.roomName.isNotBlank()) DetailRow("Room", booking.roomName)
+            DetailRow("Tenant", booking.guestName)
+            if (booking.guestPhone.isNotBlank()) DetailRow("Phone", booking.guestPhone)
             DetailRow("City", booking.listingCity)
             DetailRow("Check-in", booking.checkInDate.format(DateFormat))
             DetailRow("Check-out", booking.checkOutDate.format(DateFormat))
             DetailRow("Guests", booking.guestsCount.toString())
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            DetailRow("Total paid (USD)", "$${booking.totalPriceUsd}", emphasize = true)
+            HorizontalDivider(
+                color = DividerLight,
+                modifier = Modifier.padding(vertical = 10.dp),
+            )
+            DetailRow("Total amount", "$${booking.totalPriceUsd} USD", emphasize = true)
         }
     }
 }
@@ -408,47 +507,92 @@ private fun SuccessContent(booking: Booking) {
 @Composable
 private fun SuccessBottomBar(onViewTrips: () -> Unit, onDone: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = StayEaseSpacing.screenHorizontal, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         OutlinedButton(
             onClick = onDone,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.weight(1f).height(50.dp),
-        ) { Text("Done") }
+            shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
+            border = BorderStroke(1.dp, BorderLight),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary),
+            modifier = Modifier
+                .weight(1f)
+                .height(StayEaseSpacing.buttonHeight),
+        ) {
+            Text("Home", style = MaterialTheme.typography.labelLarge)
+        }
         Button(
             onClick = onViewTrips,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.weight(1f).height(50.dp),
-        ) { Text("View my trips", fontWeight = FontWeight.Bold) }
+            shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = ForestGreen,
+                contentColor = Color.White,
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .height(StayEaseSpacing.buttonHeight),
+        ) {
+            Text(
+                text = "My Bookings",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 }
 
 @Composable
 private fun ListingNotFound(onBack: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(Icons.Default.ErrorOutline, contentDescription = null, modifier = Modifier.size(48.dp))
+        Icon(
+            imageVector = Icons.Outlined.ErrorOutline,
+            contentDescription = null,
+            tint = TextSecondary,
+            modifier = Modifier.size(44.dp),
+        )
         Spacer(Modifier.height(12.dp))
-        Text("We couldn't find this stay.", style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = "We couldn't find this property.",
+            style = MaterialTheme.typography.titleMedium,
+            color = TextPrimary,
+        )
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onBack) { Text("Go back") }
+        Button(
+            onClick = onBack,
+            shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
+            colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
+        ) {
+            Text("Go back", color = Color.White)
+        }
     }
 }
 
 @Composable
-private fun SectionCard(title: String, content: @Composable () -> Unit) {
-    Card(
+private fun SectionBlock(title: String, content: @Composable () -> Unit) {
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        shape = RoundedCornerShape(StayEaseSpacing.cardRadius),
+        color = AppSurface,
+        border = BorderStroke(1.dp, BorderLight),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(StayEaseSpacing.md),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = TextPrimary,
+            )
             Spacer(Modifier.height(10.dp))
             content()
         }
@@ -458,19 +602,22 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun DetailRow(label: String, value: String, emphasize: Boolean = false) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (emphasize) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Normal,
+            text = label,
+            style = if (emphasize) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+            color = if (emphasize) TextPrimary else TextSecondary,
         )
         Text(
-            value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (emphasize) FontWeight.ExtraBold else FontWeight.SemiBold,
+            text = value,
+            style = if (emphasize) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+            fontWeight = if (emphasize) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (emphasize) ForestGreen else TextPrimary,
         )
     }
 }

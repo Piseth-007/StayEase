@@ -373,6 +373,7 @@ class FirebaseStayEaseRepository(
         return _listings.value.filter { listing ->
             val matchesCityOrTitle = query.isEmpty() ||
                 listing.city.lowercase().contains(query) ||
+                listing.address.lowercase().contains(query) ||
                 listing.title.lowercase().contains(query)
             val matchesType = filters.selectedTypes.isEmpty() || listing.type in filters.selectedTypes
             val matchesRating = listing.rating >= filters.minRating

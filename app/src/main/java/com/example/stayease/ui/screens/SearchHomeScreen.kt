@@ -26,24 +26,22 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.LocalOffer
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.NewReleases
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -59,9 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
@@ -70,34 +66,51 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
 import com.example.stayease.R
 import com.example.stayease.model.BookingStatus
 import com.example.stayease.model.Listing
+import com.example.stayease.model.StayType
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.FilterDialog
+import com.example.stayease.ui.components.FilterOptionChip
+import com.example.stayease.ui.components.ListingCardItem
 import com.example.stayease.ui.components.StayEaseTopHeader
-import com.example.stayease.ui.theme.BackgroundLight
-import com.example.stayease.ui.theme.ConfirmedGreen
-import com.example.stayease.ui.theme.ConfirmedGreenBg
-import com.example.stayease.ui.theme.CoralContainerLight
-import com.example.stayease.ui.theme.InkPrimary
-import com.example.stayease.ui.theme.InkSecondary
-import com.example.stayease.ui.theme.NavyContainerLight
-import com.example.stayease.ui.theme.NavyPrimaryLight
-import com.example.stayease.ui.theme.OnCoralContainerLight
-import com.example.stayease.ui.theme.OnNavyContainerLight
-import com.example.stayease.ui.theme.OutlineIvory
-import com.example.stayease.ui.theme.StarGold
-import com.example.stayease.ui.theme.StayCoral
-import com.example.stayease.ui.theme.StayCoralDeep
+import com.example.stayease.ui.components.StayPhotoImage
+import com.example.stayease.ui.theme.AppBackground
+import com.example.stayease.ui.theme.AppSurface
+import com.example.stayease.ui.theme.AppSurfaceSubtle
+import com.example.stayease.ui.theme.BorderLight
+import com.example.stayease.ui.theme.DividerLight
+import com.example.stayease.ui.theme.ForestGreen
+import com.example.stayease.ui.theme.OnSoftSage
+import com.example.stayease.ui.theme.OnWarmOrangeSoft
+import com.example.stayease.ui.theme.SoftSage
+import com.example.stayease.ui.theme.SoftSageLight
+import com.example.stayease.ui.theme.StayEaseSpacing
 import com.example.stayease.ui.theme.StayEaseTheme
-import com.example.stayease.ui.theme.StayNavy
+import com.example.stayease.ui.theme.TextPrimary
+import com.example.stayease.ui.theme.TextSecondary
+import com.example.stayease.ui.theme.WarmOrange
+import com.example.stayease.ui.theme.WarmOrangeSoft
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private val CambodiaLocationOptions = listOf(
+    "All" to "All Locations",
+    "Phnom Penh" to "Phnom Penh",
+    "Boeung Keng Kang" to "Boeung Keng Kang (BKK)",
+    "Daun Penh" to "Daun Penh, Phnom Penh",
+    "Toul Kork" to "Toul Kork, Phnom Penh",
+    "Chamkar Mon" to "Chamkar Mon, Phnom Penh",
+    "Sen Sok" to "Sen Sok, Phnom Penh",
+    "Russey Keo" to "Russey Keo, Phnom Penh",
+    "Siem Reap" to "Siem Reap",
+    "Kampot" to "Kampot",
+    "Kep" to "Kep",
+)
 
 @Composable
 fun SearchHomeScreen(
@@ -105,127 +118,150 @@ fun SearchHomeScreen(
     onListingClick: (Listing) -> Unit,
     onOpenSearchResults: (section: String) -> Unit,
     onMyTripsClick: () -> Unit,
-    onSignOutClick: () -> Unit,
+    onProfileClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
     val allListings by viewModel.allListings.collectAsStateWithLifecycle()
     val bookings by viewModel.bookings.collectAsStateWithLifecycle()
-
+    val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
     val cityQuery by viewModel.cityQuery.collectAsStateWithLifecycle()
-    val checkInDate by viewModel.checkInDate.collectAsStateWithLifecycle()
-    val checkOutDate by viewModel.checkOutDate.collectAsStateWithLifecycle()
-    val guestsCount by viewModel.guestsCount.collectAsStateWithLifecycle()
+    val selectedCity by viewModel.selectedCity.collectAsStateWithLifecycle()
     val selectedTypes by viewModel.selectedTypes.collectAsStateWithLifecycle()
+    val minPriceUsd by viewModel.minPriceUsd.collectAsStateWithLifecycle()
     val maxPriceUsd by viewModel.maxPriceUsd.collectAsStateWithLifecycle()
+    val selectedAmenities by viewModel.selectedAmenities.collectAsStateWithLifecycle()
+    val onlyAvailable by viewModel.onlyAvailable.collectAsStateWithLifecycle()
     val savedListingIds by viewModel.savedListingIds.collectAsStateWithLifecycle()
 
-    SearchHomeContent(
-        userName = currentUser?.name ?: "Traveller",
+    SearchHomeScreenContent(
+        userName = currentUser?.name ?: "Guest",
         isSignedIn = currentUser != null,
-        activeTripsCount = bookings.count { it.status == BookingStatus.CONFIRMED },
         allListings = allListings,
-        savedListingIds = savedListingIds,
+        activeBookingSummary = bookings.firstOrNull { it.status == BookingStatus.CONFIRMED }?.let { b ->
+            val fmt = DateTimeFormatter.ofPattern("dd MMM", Locale.US)
+            "${b.listingTitle} · ${b.checkInDate.format(fmt)} – ${b.checkOutDate.format(fmt)}"
+        },
         cityQuery = cityQuery,
-        checkInDate = checkInDate,
-        checkOutDate = checkOutDate,
-        guestsCount = guestsCount,
+        selectedCity = selectedCity,
         selectedTypes = selectedTypes,
+        minPriceUsd = minPriceUsd,
         maxPriceUsd = maxPriceUsd,
+        selectedAmenities = selectedAmenities,
+        onlyAvailable = onlyAvailable,
+        savedListingIds = savedListingIds,
         onCityQueryChanged = viewModel::onCityQueryChanged,
-        onCitySelected = viewModel::onCityChipSelected,
+        onCitySelected = viewModel::onCitySelected,
         onToggleStayType = viewModel::toggleStayType,
+        onMinPriceChanged = viewModel::onMinPriceChanged,
         onMaxPriceChanged = viewModel::onMaxPriceChanged,
+        onToggleAmenity = viewModel::toggleAmenityFilter,
+        onOnlyAvailableChanged = viewModel::onOnlyAvailableChanged,
         onResetFilters = viewModel::resetSearchFilters,
         onToggleSavedListing = viewModel::toggleSavedListing,
         onListingClick = onListingClick,
         onOpenSearchResults = onOpenSearchResults,
         onMyTripsClick = onMyTripsClick,
-        onSignOutClick = onSignOutClick,
+        onProfileClick = onProfileClick,
         modifier = modifier,
     )
 }
 
 @Composable
-private fun SearchHomeContent(
+private fun SearchHomeScreenContent(
     userName: String,
     isSignedIn: Boolean,
-    activeTripsCount: Int,
     allListings: List<Listing>,
-    savedListingIds: Set<String>,
+    activeBookingSummary: String?,
     cityQuery: String,
-    checkInDate: java.time.LocalDate,
-    checkOutDate: java.time.LocalDate,
-    guestsCount: Int,
-    selectedTypes: Set<com.example.stayease.model.StayType>,
+    selectedCity: String,
+    selectedTypes: Set<StayType>,
+    minPriceUsd: Int,
     maxPriceUsd: Int,
+    selectedAmenities: Set<String>,
+    onlyAvailable: Boolean,
+    savedListingIds: Set<String>,
     onCityQueryChanged: (String) -> Unit,
     onCitySelected: (String) -> Unit,
-    onToggleStayType: (com.example.stayease.model.StayType) -> Unit,
+    onToggleStayType: (StayType) -> Unit,
+    onMinPriceChanged: (Int) -> Unit,
     onMaxPriceChanged: (Int) -> Unit,
+    onToggleAmenity: (String) -> Unit,
+    onOnlyAvailableChanged: (Boolean) -> Unit,
     onResetFilters: () -> Unit,
     onToggleSavedListing: (String) -> Unit,
     onListingClick: (Listing) -> Unit,
     onOpenSearchResults: (section: String) -> Unit,
     onMyTripsClick: () -> Unit,
-    onSignOutClick: () -> Unit,
+    onProfileClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val focusManager = LocalFocusManager.current
     var showFilterDialog by remember { mutableStateOf(false) }
+    var showLocationDialog by remember { mutableStateOf(false) }
     var showNotificationsDialog by remember { mutableStateOf(false) }
     var notificationsRead by rememberSaveable { mutableStateOf(false) }
-    val focusManager = LocalFocusManager.current
-    val dateFmt = remember { DateTimeFormatter.ofPattern("dd MMM", Locale.US) }
+    var activeCategory by rememberSaveable { mutableStateOf<StayType?>(null) }
 
-    val availableListings = remember(allListings) {
-        allListings.filter { it.isAvailable }
+    val availableListings = remember(allListings, selectedCity, activeCategory) {
+        allListings.filter { listing ->
+            val matchesLocation = selectedCity == "All" ||
+                listing.city.contains(selectedCity, ignoreCase = true) ||
+                listing.address.contains(selectedCity, ignoreCase = true)
+            val matchesCategory = activeCategory == null || listing.type == activeCategory
+            listing.isAvailable && matchesLocation && matchesCategory
+        }
     }
-    val promotionRooms = remember(availableListings) {
-        availableListings.filter { it.isPromotion }.sortedByDescending { it.discountPercent }
-    }
+
     val featuredRooms = remember(availableListings) {
-        availableListings
-            .filter { it.isFeatured || it.rating >= 4.8 }
-            .sortedByDescending { it.rating }
-    }
-    val newRooms = remember(availableListings) {
-        availableListings.filter { it.isNew }
+        val featured = availableListings.filter { it.isFeatured }.sortedByDescending { it.rating }
+        featured.ifEmpty { availableListings.sortedByDescending { it.rating }.take(4) }
     }
 
-    val notifications = remember(activeTripsCount, promotionRooms, newRooms) {
+    val recommendedRooms = remember(availableListings) {
+        availableListings
+            .sortedWith(compareByDescending<Listing> { it.rating }.thenBy { it.pricePerNightUsd })
+            .take(3)
+    }
+
+    val recentlyAddedRooms = remember(availableListings) {
+        val fresh = availableListings.filter { it.isNew }
+        fresh.ifEmpty { availableListings.reversed().take(4) }
+    }
+
+    val notifications = remember(allListings, activeBookingSummary) {
         buildList {
-            if (activeTripsCount > 0) {
+            if (!activeBookingSummary.isNullOrBlank()) {
                 add(
                     HomeNotificationItem(
-                        id = "notif-trips",
-                        title = "Upcoming Booking Confirmed",
-                        message = "You have $activeTripsCount confirmed ${if (activeTripsCount == 1) "stay" else "stays"} ready for check-in.",
-                        timeLabel = "Today",
-                        isPromo = false,
+                        id = "notif-booking",
+                        title = "Upcoming booking",
+                        message = activeBookingSummary,
+                        timeLabel = "Active",
+                        isHighlight = false,
                         listing = null,
                     )
                 )
             }
-            promotionRooms.firstOrNull()?.let { promo ->
+            allListings.firstOrNull { it.isAvailable && it.isPromotion }?.let { promo ->
                 add(
                     HomeNotificationItem(
                         id = "notif-promo-${promo.id}",
-                        title = "Flash Deal: -${promo.discountPercent}% OFF",
-                        message = "Save on ${promo.title} in ${promo.city} — now $${promo.pricePerNightUsd}/night.",
-                        timeLabel = "2h ago",
-                        isPromo = true,
+                        title = "${promo.discountPercent}% seasonal offer",
+                        message = "${promo.title} in ${promo.city} — from $${promo.pricePerNightUsd}/night.",
+                        timeLabel = "Offer",
+                        isHighlight = true,
                         listing = promo,
                     )
                 )
             }
-            newRooms.firstOrNull()?.let { fresh ->
+            allListings.firstOrNull { it.isAvailable && it.isNew }?.let { fresh ->
                 add(
                     HomeNotificationItem(
                         id = "notif-new-${fresh.id}",
-                        title = "New Stay Added",
-                        message = "Explore ${fresh.title} in ${fresh.city}, newly listed on Stayease.",
-                        timeLabel = "Yesterday",
-                        isPromo = false,
+                        title = "Recently listed",
+                        message = "${fresh.title} in ${fresh.city} is now open for booking.",
+                        timeLabel = "New",
+                        isHighlight = false,
                         listing = fresh,
                     )
                 )
@@ -234,17 +270,25 @@ private fun SearchHomeContent(
     }
 
     val unreadCount = if (notificationsRead) 0 else notifications.size
-    val destinations = listOf("Phnom Penh", "Siem Reap", "Kampot", "Kep")
+    val activeFilterCount = selectedTypes.size +
+        selectedAmenities.size +
+        (if (maxPriceUsd < 300 || minPriceUsd > 0) 1 else 0) +
+        (if (!onlyAvailable) 1 else 0)
+    val selectedLocationLabel = CambodiaLocationOptions
+        .firstOrNull { it.first.equals(selectedCity, ignoreCase = true) }
+        ?.second
+        ?: selectedCity
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = BackgroundLight,
+        containerColor = AppBackground,
         topBar = {
             StayEaseTopHeader(
                 userName = userName,
+                greetingText = "Find your next room",
                 unreadNotificationsCount = unreadCount,
                 onNotificationsClick = { showNotificationsDialog = true },
-                onSignOutClick = onSignOutClick,
+                onProfileClick = onProfileClick,
                 isSignedIn = isSignedIn,
             )
         },
@@ -253,20 +297,51 @@ private fun SearchHomeContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(top = 14.dp, bottom = 108.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp),
+            contentPadding = PaddingValues(top = 4.dp, bottom = 104.dp),
+            verticalArrangement = Arrangement.spacedBy(StayEaseSpacing.sectionGap),
         ) {
-            // 1. Clean Compact Search & Filter Bar -> Navigates to Search Results
+            // 1. Location Selector + Search Bar + Category Filters
             item {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = StayEaseSpacing.screenHorizontal),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    // Location Selector Row
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { showLocationDialog = true }
+                            .padding(vertical = 4.dp, horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.LocationOn,
+                            contentDescription = "Select location",
+                            tint = ForestGreen,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = selectedLocationLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.KeyboardArrowDown,
+                            contentDescription = "Change location",
+                            tint = TextSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+
+                    // Search Bar + Restrained Filter Button
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(StayEaseSpacing.sm),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         OutlinedTextField(
@@ -275,252 +350,250 @@ private fun SearchHomeContent(
                             modifier = Modifier.weight(1f),
                             placeholder = {
                                 Text(
-                                    text = "Where are you staying?",
-                                    color = InkSecondary,
-                                    fontSize = 14.sp,
+                                    text = "Search district, city, or property...",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Default.Search,
+                                    imageVector = Icons.Outlined.Search,
                                     contentDescription = "Search",
-                                    tint = StayNavy,
+                                    tint = TextSecondary,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             },
                             trailingIcon = if (cityQuery.isNotBlank()) {
                                 {
-                                    Surface(
+                                    IconButton(
                                         onClick = {
                                             focusManager.clearFocus()
                                             onCitySelected("All")
                                             onOpenSearchResults("ALL")
                                         },
-                                        shape = CircleShape,
-                                        color = StayNavy,
-                                        modifier = Modifier
-                                            .padding(end = 6.dp)
-                                            .size(32.dp),
                                     ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                                contentDescription = "Go to search results",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        }
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                            contentDescription = "Search",
+                                            tint = ForestGreen,
+                                            modifier = Modifier.size(20.dp),
+                                        )
                                     }
                                 }
                             } else {
                                 null
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(
                                 onSearch = {
                                     focusManager.clearFocus()
-                                    onCitySelected("All")
+                                    if (cityQuery.isNotBlank()) onCitySelected("All")
                                     onOpenSearchResults("ALL")
                                 },
                             ),
+                            shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = NavyPrimaryLight,
-                                unfocusedBorderColor = OutlineIvory,
-                                focusedContainerColor = Color.White,
-                                unfocusedContainerColor = Color.White,
-                                focusedTextColor = InkPrimary,
-                                unfocusedTextColor = InkPrimary,
-                                cursorColor = NavyPrimaryLight,
+                                focusedBorderColor = ForestGreen,
+                                unfocusedBorderColor = BorderLight,
+                                focusedContainerColor = AppSurface,
+                                unfocusedContainerColor = AppSurface,
+                                focusedTextColor = TextPrimary,
+                                unfocusedTextColor = TextPrimary,
+                                cursorColor = ForestGreen,
                             ),
                         )
 
                         Surface(
-                            onClick = {
-                                focusManager.clearFocus()
-                                showFilterDialog = true
-                            },
+                            onClick = { showFilterDialog = true },
+                            shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
+                            color = if (activeFilterCount > 0) SoftSage else AppSurface,
+                            border = BorderStroke(
+                                1.dp,
+                                if (activeFilterCount > 0) ForestGreen else BorderLight,
+                            ),
                             modifier = Modifier.size(54.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            color = StayCoral,
-                            shadowElevation = 2.dp,
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Default.Tune,
-                                    contentDescription = "Filter stays",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(22.dp),
+                                    imageVector = Icons.Outlined.Tune,
+                                    contentDescription = "Filter rooms",
+                                    tint = if (activeFilterCount > 0) ForestGreen else TextPrimary,
+                                    modifier = Modifier.size(21.dp),
                                 )
+                                if (activeFilterCount > 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(top = 10.dp, end = 10.dp)
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(WarmOrange),
+                                    )
+                                }
                             }
                         }
                     }
 
-                    // Quick Dates & Destination Shortcuts -> Goes straight to Search Detail
+                    // Room Category Filter Row
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(StayEaseSpacing.sm),
                     ) {
-                        Surface(
-                            onClick = { onOpenSearchResults("ALL") },
-                            shape = RoundedCornerShape(999.dp),
-                            color = NavyContainerLight,
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.CalendarToday,
-                                    contentDescription = null,
-                                    tint = StayNavy,
-                                    modifier = Modifier.size(13.dp),
-                                )
-                                Text(
-                                    text = "${checkInDate.format(dateFmt)}–${checkOutDate.format(dateFmt)} · $guestsCount guests",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = OnNavyContainerLight,
-                                )
-                            }
-                        }
-
-                        destinations.forEach { city ->
-                            Surface(
+                        FilterOptionChip(
+                            label = "All Rooms",
+                            selected = activeCategory == null,
+                            onClick = { activeCategory = null },
+                        )
+                        StayType.entries.forEach { type ->
+                            FilterOptionChip(
+                                label = type.label,
+                                selected = activeCategory == type,
                                 onClick = {
-                                    focusManager.clearFocus()
-                                    onCitySelected(city)
-                                    onOpenSearchResults("ALL")
+                                    activeCategory = if (activeCategory == type) null else type
                                 },
-                                shape = RoundedCornerShape(999.dp),
-                                color = Color.White,
-                                border = BorderStroke(1.dp, OutlineIvory),
-                            ) {
-                                Text(
-                                    text = city,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = InkPrimary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                )
-                            }
+                            )
                         }
                     }
                 }
             }
 
-            // 2. Special Promotions Carousel
-            if (promotionRooms.isNotEmpty()) {
+            if (availableListings.isEmpty()) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        HomeSectionHeader(
-                            title = "Special Promotions",
-                            subtitle = "Limited-time offers on top stays",
-                            icon = Icons.Default.LocalOffer,
-                            iconTint = StayCoral,
-                            onSeeAllClick = {
-                                onResetFilters()
-                                onOpenSearchResults("PROMO")
-                            },
-                        )
-
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            items(promotionRooms, key = { "promo-${it.id}" }) { listing ->
-                                HomeShowcaseRoomCard(
-                                    listing = listing,
-                                    badgeText = "-${listing.discountPercent}% OFF",
-                                    badgeBg = StayCoral,
-                                    badgeFg = Color.White,
-                                    showOriginalPrice = true,
-                                    isSaved = listing.id in savedListingIds,
-                                    onToggleSave = { onToggleSavedListing(listing.id) },
-                                    onClick = { onListingClick(listing) },
-                                    cardWidthDp = 264,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 3. Featured / Important Rooms Carousel
-            if (featuredRooms.isNotEmpty()) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        HomeSectionHeader(
-                            title = "Featured Stays",
-                            subtitle = "Highest-rated picks across Cambodia",
-                            icon = Icons.Default.WorkspacePremium,
-                            iconTint = StayNavy,
-                            onSeeAllClick = {
-                                onResetFilters()
-                                onOpenSearchResults("FEATURED")
-                            },
-                        )
-
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            items(featuredRooms, key = { "featured-${it.id}" }) { listing ->
-                                HomeShowcaseRoomCard(
-                                    listing = listing,
-                                    badgeText = "Featured",
-                                    badgeBg = StayNavy,
-                                    badgeFg = Color.White,
-                                    showOriginalPrice = false,
-                                    isSaved = listing.id in savedListingIds,
-                                    onToggleSave = { onToggleSavedListing(listing.id) },
-                                    onClick = { onListingClick(listing) },
-                                    cardWidthDp = 248,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 4. New Rooms Section (Compact Editorial Rows)
-            if (newRooms.isNotEmpty()) {
-                item {
-                    HomeSectionHeader(
-                        title = "New Rooms",
-                        subtitle = "Freshly added boutique stays",
-                        icon = Icons.Default.NewReleases,
-                        iconTint = ConfirmedGreen,
-                        onSeeAllClick = {
+                    HomeEmptyDiscoveryState(
+                        locationLabel = selectedLocationLabel,
+                        hasFilter = selectedCity != "All" || activeCategory != null,
+                        onReset = {
+                            activeCategory = null
+                            onCitySelected("All")
                             onResetFilters()
-                            onOpenSearchResults("NEW")
+                        },
+                        onExploreAll = {
+                            activeCategory = null
+                            onResetFilters()
+                            onOpenSearchResults("ALL")
                         },
                     )
                 }
+            } else {
+                // 2. Featured Properties (Horizontal Photo-First Carousel)
+                if (featuredRooms.isNotEmpty()) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            HomeSectionHeader(
+                                title = "Featured properties",
+                                actionLabel = "See all",
+                                onActionClick = { onOpenSearchResults("FEATURED") },
+                            )
 
-                items(newRooms, key = { "new-${it.id}" }) { listing ->
-                    NewRoomCompactCard(
-                        listing = listing,
-                        isSaved = listing.id in savedListingIds,
-                        onToggleSave = { onToggleSavedListing(listing.id) },
-                        onClick = { onListingClick(listing) },
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = StayEaseSpacing.screenHorizontal),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                items(featuredRooms, key = { "featured-${it.id}" }) { listing ->
+                                    FeaturedPropertyCard(
+                                        listing = listing,
+                                        isSaved = listing.id in savedListingIds,
+                                        onToggleSave = { onToggleSavedListing(listing.id) },
+                                        onClick = { onListingClick(listing) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 3. Recommended Rooms (Editorial Full-Width Cards)
+                if (recommendedRooms.isNotEmpty()) {
+                    item {
+                        HomeSectionHeader(
+                            title = "Recommended rooms",
+                            actionLabel = "Explore",
+                            onActionClick = { onOpenSearchResults("ALL") },
+                        )
+                    }
+
+                    items(recommendedRooms, key = { "rec-${it.id}" }) { listing ->
+                        ListingCardItem(
+                            listing = listing,
+                            isSaved = listing.id in savedListingIds,
+                            onToggleSave = { onToggleSavedListing(listing.id) },
+                            onClick = { onListingClick(listing) },
+                            modifier = Modifier.padding(horizontal = StayEaseSpacing.screenHorizontal),
+                        )
+                    }
+                }
+
+                // 4. Recently Added (Compact List Layout for Visual Variety)
+                if (recentlyAddedRooms.isNotEmpty()) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            HomeSectionHeader(
+                                title = "Recently added",
+                                actionLabel = "See all",
+                                onActionClick = { onOpenSearchResults("NEW") },
+                            )
+
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = StayEaseSpacing.screenHorizontal),
+                                shape = RoundedCornerShape(StayEaseSpacing.cardRadius),
+                                color = AppSurface,
+                                border = BorderStroke(1.dp, BorderLight),
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    recentlyAddedRooms.forEachIndexed { index, listing ->
+                                        RecentlyAddedRow(
+                                            listing = listing,
+                                            isSaved = listing.id in savedListingIds,
+                                            onToggleSave = { onToggleSavedListing(listing.id) },
+                                            onClick = { onListingClick(listing) },
+                                        )
+                                        if (index < recentlyAddedRooms.lastIndex) {
+                                            HorizontalDivider(
+                                                color = DividerLight,
+                                                modifier = Modifier.padding(horizontal = StayEaseSpacing.md),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    if (showLocationDialog) {
+        LocationPickerDialog(
+            selectedLocation = selectedCity,
+            onSelectLocation = { loc ->
+                onCitySelected(loc)
+                showLocationDialog = false
+            },
+            onDismiss = { showLocationDialog = false },
+        )
     }
 
     if (showFilterDialog) {
         FilterDialog(
             selectedTypes = selectedTypes,
             onToggleType = onToggleStayType,
+            minPrice = minPriceUsd,
+            onMinPriceChange = onMinPriceChanged,
             maxPrice = maxPriceUsd,
             onPriceChange = onMaxPriceChanged,
+            selectedAmenities = selectedAmenities,
+            onToggleAmenity = onToggleAmenity,
+            onlyAvailable = onlyAvailable,
+            onOnlyAvailableChange = onOnlyAvailableChanged,
+            onReset = onResetFilters,
             onDismiss = { showFilterDialog = false },
             onApply = { onOpenSearchResults("ALL") },
         )
@@ -545,12 +618,421 @@ private fun SearchHomeContent(
     }
 }
 
+@Composable
+private fun HomeSectionHeader(
+    title: String,
+    actionLabel: String,
+    onActionClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = StayEaseSpacing.screenHorizontal),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            color = TextPrimary,
+        )
+        Text(
+            text = actionLabel,
+            style = MaterialTheme.typography.labelLarge,
+            color = ForestGreen,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onActionClick)
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun FeaturedPropertyCard(
+    listing: Listing,
+    isSaved: Boolean,
+    onToggleSave: () -> Unit,
+    onClick: () -> Unit,
+) {
+    val startingPrice = listing.availableRooms.minOfOrNull { it.pricePerNightUsd }
+        ?: listing.pricePerNightUsd
+
+    Surface(
+        modifier = Modifier
+            .width(268.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(StayEaseSpacing.cardRadius),
+        color = AppSurface,
+        border = BorderStroke(1.dp, BorderLight),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(172.dp)
+                    .background(AppSurfaceSubtle),
+            ) {
+                StayPhotoImage(
+                    model = listing.primaryPhoto,
+                    contentDescription = listing.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+
+                if (listing.isPromotion) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(10.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        color = WarmOrangeSoft,
+                    ) {
+                        Text(
+                            text = "${listing.discountPercent}% off",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = OnWarmOrangeSoft,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+
+                Surface(
+                    onClick = onToggleSave,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                        .size(36.dp),
+                    shape = CircleShape,
+                    color = AppSurface.copy(alpha = 0.92f),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isSaved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                            contentDescription = if (isSaved) "Remove from favorites" else "Save property",
+                            tint = if (isSaved) WarmOrange else TextPrimary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = listing.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Star,
+                            contentDescription = null,
+                            tint = WarmOrange,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = String.format(Locale.US, "%.1f", listing.rating),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary,
+                        )
+                    }
+                }
+
+                Text(
+                    text = "${listing.city} · ${listing.type.label}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (listing.isPromotion) {
+                        Text(
+                            text = "$${listing.originalPriceUsd}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondary,
+                            textDecoration = TextDecoration.LineThrough,
+                        )
+                    }
+                    Text(
+                        text = "$$startingPrice",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = ForestGreen,
+                    )
+                    Text(
+                        text = "/ night",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextSecondary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentlyAddedRow(
+    listing: Listing,
+    isSaved: Boolean,
+    onToggleSave: () -> Unit,
+    onClick: () -> Unit,
+) {
+    val startingPrice = listing.availableRooms.minOfOrNull { it.pricePerNightUsd }
+        ?: listing.pricePerNightUsd
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(StayEaseSpacing.md),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StayPhotoImage(
+            model = listing.primaryPhoto,
+            contentDescription = listing.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(84.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(AppSurfaceSubtle),
+        )
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = listing.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "${listing.city} · Up to ${listing.maxGuests} guests",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Text(
+                        text = "$$startingPrice",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = ForestGreen,
+                    )
+                    Text(
+                        text = "/ night",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextSecondary,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = null,
+                        tint = WarmOrange,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Text(
+                        text = String.format(Locale.US, "%.1f", listing.rating),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextSecondary,
+                    )
+                }
+            }
+        }
+
+        IconButton(onClick = onToggleSave) {
+            Icon(
+                imageVector = if (isSaved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                contentDescription = if (isSaved) "Remove from favorites" else "Save property",
+                tint = if (isSaved) WarmOrange else TextSecondary,
+                modifier = Modifier.size(21.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeEmptyDiscoveryState(
+    locationLabel: String,
+    hasFilter: Boolean,
+    onReset: () -> Unit,
+    onExploreAll: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 32.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = SoftSageLight,
+            modifier = Modifier.size(64.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Outlined.LocationOn,
+                    contentDescription = null,
+                    tint = ForestGreen,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        }
+        Text(
+            text = if (hasFilter) "No rooms in $locationLabel" else "No properties listed yet",
+            style = MaterialTheme.typography.titleMedium,
+            color = TextPrimary,
+        )
+        Text(
+            text = if (hasFilter) {
+                "Try another area or category to browse available rooms across Cambodia."
+            } else {
+                "Check back soon or browse Explore as new properties become available."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = TextSecondary,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Button(
+            onClick = if (hasFilter) onReset else onExploreAll,
+            shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = ForestGreen,
+                contentColor = Color.White,
+            ),
+            modifier = Modifier.height(StayEaseSpacing.buttonHeight),
+        ) {
+            Text(
+                text = if (hasFilter) "Show all locations" else "Browse Explore",
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LocationPickerDialog(
+    selectedLocation: String,
+    onSelectLocation: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = AppSurface,
+            border = BorderStroke(1.dp, BorderLight),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 16.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 8.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Choose location",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = TextPrimary,
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Close",
+                            tint = TextSecondary,
+                        )
+                    }
+                }
+                HorizontalDivider(color = DividerLight)
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(360.dp),
+                ) {
+                    items(CambodiaLocationOptions, key = { it.first }) { (key, label) ->
+                        val isSelected = selectedLocation.equals(key, ignoreCase = true)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelectLocation(key) }
+                                .background(if (isSelected) SoftSageLight else Color.Transparent)
+                                .padding(horizontal = 20.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isSelected) OnSoftSage else TextPrimary,
+                            )
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = "Selected",
+                                    tint = ForestGreen,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 private data class HomeNotificationItem(
     val id: String,
     val title: String,
     val message: String,
     val timeLabel: String,
-    val isPromo: Boolean,
+    val isHighlight: Boolean,
     val listing: Listing?,
 )
 
@@ -565,549 +1047,105 @@ private fun HomeNotificationsDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, OutlineIvory),
-            shadowElevation = 6.dp,
+            shape = RoundedCornerShape(20.dp),
+            color = AppSurface,
+            border = BorderStroke(1.dp, BorderLight),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 18.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
+                        .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Notifications,
-                            contentDescription = null,
-                            tint = StayCoral,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(
-                            text = "Notifications",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = InkPrimary,
-                        )
-                    }
-
+                    Text(
+                        text = "Notifications",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = TextPrimary,
+                    )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (!isAllRead && notifications.isNotEmpty()) {
                             TextButton(onClick = onMarkAllRead) {
                                 Text(
                                     text = "Mark read",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = StayCoralDeep,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = ForestGreen,
                                 )
                             }
                         }
                         IconButton(onClick = onDismiss) {
                             Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Close notifications",
-                                tint = InkSecondary,
-                                modifier = Modifier.size(20.dp),
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Close",
+                                tint = TextSecondary,
                             )
                         }
                     }
                 }
 
-                HorizontalDivider(color = OutlineIvory)
+                HorizontalDivider(color = DividerLight)
 
                 if (notifications.isEmpty()) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(28.dp),
+                            .padding(32.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Notifications,
                             contentDescription = null,
-                            tint = InkSecondary,
-                            modifier = Modifier.size(36.dp),
+                            tint = TextSecondary,
+                            modifier = Modifier.size(32.dp),
                         )
                         Text(
-                            text = "No notifications yet",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = InkPrimary,
-                        )
-                        Text(
-                            text = "Booking confirmations and room deals will appear here.",
-                            fontSize = 12.sp,
-                            color = InkSecondary,
+                            text = "You're all caught up",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextSecondary,
                         )
                     }
                 } else {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        notifications.forEachIndexed { index, item ->
-                            Row(
+                        notifications.forEachIndexed { idx, item ->
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(
-                                        if (!isAllRead) CoralContainerLight.copy(alpha = 0.25f) else Color.Transparent
-                                    )
                                     .clickable { onNotificationClick(item) }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.Top,
+                                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (item.isPromo) CoralContainerLight else ConfirmedGreenBg,
-                                    modifier = Modifier.size(36.dp),
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = if (item.isPromo) {
-                                                Icons.Default.LocalOffer
-                                            } else {
-                                                Icons.Default.CheckCircle
-                                            },
-                                            contentDescription = null,
-                                            tint = if (item.isPromo) StayCoral else ConfirmedGreen,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                }
-
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = item.title,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = InkPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = item.timeLabel,
-                                            fontSize = 11.sp,
-                                            color = InkSecondary,
-                                        )
-                                    }
                                     Text(
-                                        text = item.message,
-                                        fontSize = 12.sp,
-                                        color = InkSecondary,
-                                        lineHeight = 17.sp,
+                                        text = item.title,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (item.isHighlight) OnWarmOrangeSoft else TextPrimary,
+                                    )
+                                    Text(
+                                        text = item.timeLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TextSecondary,
                                     )
                                 }
-                            }
-                            if (index < notifications.lastIndex) {
-                                HorizontalDivider(
-                                    color = OutlineIvory,
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HomeSectionHeader(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    iconTint: Color,
-    onSeeAllClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = iconTint.copy(alpha = 0.12f),
-                modifier = Modifier.size(34.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-            Column {
-                Text(
-                    text = title,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = InkPrimary,
-                )
-                Text(
-                    text = subtitle,
-                    fontSize = 12.sp,
-                    color = InkSecondary,
-                )
-            }
-        }
-
-        Text(
-            text = "See all",
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = StayCoralDeep,
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onSeeAllClick)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        )
-    }
-}
-
-@Composable
-private fun HomeShowcaseRoomCard(
-    listing: Listing,
-    badgeText: String,
-    badgeBg: Color,
-    badgeFg: Color,
-    showOriginalPrice: Boolean,
-    isSaved: Boolean,
-    onToggleSave: () -> Unit,
-    onClick: () -> Unit,
-    cardWidthDp: Int,
-) {
-    Card(
-        modifier = Modifier
-            .width(cardWidthDp.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, OutlineIvory),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(148.dp),
-            ) {
-                AsyncImage(
-                    model = listing.primaryPhoto ?: R.drawable.stay_lobby_reception,
-                    contentDescription = listing.title,
-                    modifier = Modifier.matchParentSize(),
-                    contentScale = ContentScale.Crop,
-                )
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Black.copy(alpha = 0.08f),
-                                    Color.Black.copy(alpha = 0.32f),
-                                )
-                            )
-                        )
-                )
-
-                Surface(
-                    modifier = Modifier
-                        .padding(10.dp)
-                        .align(Alignment.TopStart),
-                    shape = RoundedCornerShape(8.dp),
-                    color = badgeBg,
-                ) {
-                    Text(
-                        text = badgeText,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = badgeFg,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                    )
-                }
-
-                Surface(
-                    onClick = onToggleSave,
-                    modifier = Modifier
-                        .padding(10.dp)
-                        .size(32.dp)
-                        .align(Alignment.TopEnd),
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.92f),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (isSaved) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                            contentDescription = if (isSaved) "Remove from saved" else "Save stay",
-                            tint = if (isSaved) StayCoral else InkPrimary,
-                            modifier = Modifier.size(17.dp),
-                        )
-                    }
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = listing.title,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = InkPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = null,
-                            tint = StarGold,
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Spacer(modifier = Modifier.width(2.dp))
-                        Text(
-                            text = String.format(Locale.US, "%.1f", listing.rating),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = InkPrimary,
-                        )
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.LocationOn,
-                        contentDescription = null,
-                        tint = InkSecondary,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Text(
-                        text = "${listing.city} · ${listing.type.label}",
-                        fontSize = 12.sp,
-                        color = InkSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(2.dp))
-
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (showOriginalPrice && listing.isPromotion) {
-                        Text(
-                            text = "$${listing.originalPriceUsd}",
-                            fontSize = 13.sp,
-                            color = InkSecondary,
-                            textDecoration = TextDecoration.LineThrough,
-                            modifier = Modifier.padding(bottom = 2.dp),
-                        )
-                    }
-                    Text(
-                        text = "$${listing.pricePerNightUsd}",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (showOriginalPrice) StayCoralDeep else StayNavy,
-                    )
-                    Text(
-                        text = "/ night",
-                        fontSize = 12.sp,
-                        color = InkSecondary,
-                        modifier = Modifier.padding(bottom = 2.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun NewRoomCompactCard(
-    listing: Listing,
-    isSaved: Boolean,
-    onToggleSave: () -> Unit,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, OutlineIvory),
-        shadowElevation = 1.dp,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(86.dp)
-                    .clip(RoundedCornerShape(12.dp)),
-            ) {
-                AsyncImage(
-                    model = listing.primaryPhoto ?: R.drawable.stay_lobby_reception,
-                    contentDescription = listing.title,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                )
-                Surface(
-                    modifier = Modifier
-                        .padding(5.dp)
-                        .align(Alignment.TopStart),
-                    shape = RoundedCornerShape(6.dp),
-                    color = ConfirmedGreenBg,
-                ) {
-                    Text(
-                        text = "NEW",
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = ConfirmedGreen,
-                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = NavyContainerLight,
-                    ) {
-                        Text(
-                            text = listing.type.label,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = OnNavyContainerLight,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = null,
-                            tint = StarGold,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Spacer(modifier = Modifier.width(2.dp))
-                        Text(
-                            text = String.format(Locale.US, "%.1f", listing.rating),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = InkPrimary,
-                        )
-                    }
-                }
-
-                Text(
-                    text = listing.title,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = InkPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                Text(
-                    text = "${listing.city} · Up to ${listing.maxGuests} guests",
-                    fontSize = 12.sp,
-                    color = InkSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = "$${listing.pricePerNightUsd}",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = StayNavy,
-                        )
-                        Text(
-                            text = "/ night",
-                            fontSize = 11.sp,
-                            color = InkSecondary,
-                            modifier = Modifier.padding(bottom = 1.dp),
-                        )
-                        if (listing.isPromotion) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = CoralContainerLight,
-                            ) {
                                 Text(
-                                    text = "-${listing.discountPercent}%",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = OnCoralContainerLight,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                    text = item.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary,
+                                )
+                            }
+                            if (idx < notifications.lastIndex) {
+                                HorizontalDivider(
+                                    color = DividerLight,
+                                    modifier = Modifier.padding(horizontal = 20.dp),
                                 )
                             }
                         }
                     }
-
-                    Icon(
-                        imageVector = if (isSaved) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = if (isSaved) "Remove from saved" else "Save stay",
-                        tint = if (isSaved) StayCoral else InkSecondary,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clickable(onClick = onToggleSave),
-                    )
                 }
             }
         }
@@ -1120,89 +1158,73 @@ fun SearchHomeScreenPreview() {
     val sampleListings = listOf(
         Listing(
             id = "p1",
-            title = "Mekong Breeze Boutique Hotel",
-            type = com.example.stayease.model.StayType.HOTEL,
+            title = "BKK1 Courtyard Studio",
+            type = StayType.GUESTHOUSE,
             city = "Phnom Penh",
-            address = "Sisowath Quay, Phnom Penh",
+            address = "Street 306, Boeung Keng Kang 1, Phnom Penh",
+            latitude = 11.5515,
+            longitude = 104.9255,
+            pricePerNightUsd = 32,
+            maxGuests = 2,
+            rating = 4.8,
+            description = "Quiet sunlit room in BKK1 near cafes and coworking.",
+            amenities = listOf("Free Wi-Fi", "Work Desk", "Air Conditioning"),
+            cancellationPolicy = "Free cancellation up to 24h.",
+            photoUrls = listOf(R.drawable.stay_room_city_view),
+            isAvailable = true,
+            hostName = "Kosal Residence",
+            isFeatured = true,
+            discountPercent = 15,
+        ),
+        Listing(
+            id = "p2",
+            title = "Mekong Breeze Boutique",
+            type = StayType.HOTEL,
+            city = "Phnom Penh",
+            address = "Sisowath Quay, Daun Penh, Phnom Penh",
             latitude = 11.5681,
             longitude = 104.9317,
             pricePerNightUsd = 58,
             maxGuests = 4,
-            rating = 4.8,
-            description = "Sunlit riverfront boutique hotel.",
+            rating = 4.9,
+            description = "Sunlit riverfront stay in Daun Penh.",
             amenities = listOf("Free Wi-Fi", "Rooftop Pool"),
             cancellationPolicy = "Free cancellation up to 24h.",
             photoUrls = listOf(R.drawable.stay_rooftop_pool),
             isAvailable = true,
             hostName = "Dara Hospitality",
             isFeatured = true,
-            discountPercent = 20,
-        ),
-        Listing(
-            id = "p2",
-            title = "Angkor Lotus Garden Homestay",
-            type = com.example.stayease.model.StayType.HOMESTAY,
-            city = "Siem Reap",
-            address = "Wat Bo Village, Siem Reap",
-            latitude = 13.3588,
-            longitude = 103.8608,
-            pricePerNightUsd = 26,
-            maxGuests = 3,
-            rating = 4.9,
-            description = "Family-run lotus garden homestay.",
-            amenities = listOf("Free Wi-Fi", "Breakfast Included"),
-            cancellationPolicy = "Free cancellation up to 48h.",
-            photoUrls = listOf(R.drawable.stay_room_wood_headboard),
-            isAvailable = true,
-            hostName = "Sreyneang & Family",
-            isFeatured = true,
             isNew = true,
-            discountPercent = 15,
-        ),
-        Listing(
-            id = "p3",
-            title = "Kep Sea Breeze Homestay",
-            type = com.example.stayease.model.StayType.HOMESTAY,
-            city = "Kep",
-            address = "Crab Market Road, Kep",
-            latitude = 10.4833,
-            longitude = 104.3167,
-            pricePerNightUsd = 29,
-            maxGuests = 5,
-            rating = 4.6,
-            description = "Coastal homestay near Crab Market.",
-            amenities = listOf("Free Wi-Fi", "Free Parking"),
-            cancellationPolicy = "Free cancellation up to 24h.",
-            photoUrls = listOf(R.drawable.stay_pool_loungers),
-            isAvailable = true,
-            hostName = "Channary Homestay",
-            isNew = true,
-            discountPercent = 10,
         ),
     )
+
     StayEaseTheme {
-        SearchHomeContent(
+        SearchHomeScreenContent(
             userName = "Sokha Chan",
             isSignedIn = true,
-            activeTripsCount = 2,
             allListings = sampleListings,
-            savedListingIds = setOf("p1"),
+            activeBookingSummary = "BKK1 Courtyard Studio · ${LocalDate.now().plusDays(2)}",
             cityQuery = "",
-            checkInDate = java.time.LocalDate.of(2026, 12, 27),
-            checkOutDate = java.time.LocalDate.of(2026, 12, 29),
-            guestsCount = 2,
+            selectedCity = "All",
             selectedTypes = emptySet(),
+            minPriceUsd = 0,
             maxPriceUsd = 300,
+            selectedAmenities = emptySet(),
+            onlyAvailable = true,
+            savedListingIds = setOf("p1"),
             onCityQueryChanged = {},
             onCitySelected = {},
             onToggleStayType = {},
+            onMinPriceChanged = {},
             onMaxPriceChanged = {},
+            onToggleAmenity = {},
+            onOnlyAvailableChanged = {},
             onResetFilters = {},
             onToggleSavedListing = {},
             onListingClick = {},
             onOpenSearchResults = {},
             onMyTripsClick = {},
-            onSignOutClick = {},
+            onProfileClick = {},
         )
     }
 }

@@ -21,8 +21,16 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+enum class ExploreSortOption(val label: String) {
+    RECOMMENDED("Recommended"),
+    PRICE_LOW_HIGH("Price: Low to High"),
+    PRICE_HIGH_LOW("Price: High to Low"),
+    TOP_RATED("Top Rated"),
+    NEWEST("Recently Added"),
+}
+
 class StayEaseViewModel(
-    val repository: StayEaseRepository = StayEaseRepositoryProvider.repository
+    val repository: StayEaseRepository = StayEaseRepositoryProvider.repository,
 ) : ViewModel() {
 
     val currentUser: StateFlow<User?> = repository.currentUser
@@ -63,8 +71,20 @@ class StayEaseViewModel(
     private val _selectedTypes = MutableStateFlow<Set<StayType>>(emptySet())
     val selectedTypes: StateFlow<Set<StayType>> = _selectedTypes.asStateFlow()
 
+    private val _minPriceUsd = MutableStateFlow(0)
+    val minPriceUsd: StateFlow<Int> = _minPriceUsd.asStateFlow()
+
     private val _maxPriceUsd = MutableStateFlow(300)
     val maxPriceUsd: StateFlow<Int> = _maxPriceUsd.asStateFlow()
+
+    private val _selectedAmenities = MutableStateFlow<Set<String>>(emptySet())
+    val selectedAmenities: StateFlow<Set<String>> = _selectedAmenities.asStateFlow()
+
+    private val _onlyAvailable = MutableStateFlow(true)
+    val onlyAvailable: StateFlow<Boolean> = _onlyAvailable.asStateFlow()
+
+    private val _sortOption = MutableStateFlow(ExploreSortOption.RECOMMENDED)
+    val sortOption: StateFlow<ExploreSortOption> = _sortOption.asStateFlow()
 
     private val _preferredCurrency = MutableStateFlow("USD ($)")
     val preferredCurrency: StateFlow<String> = _preferredCurrency.asStateFlow()
@@ -89,7 +109,7 @@ class StayEaseViewModel(
         initialValue = emptyList(),
     )
 
-    private val searchFiltersFlow = combine(
+    private val primarySearchInputs = combine(
         _cityQuery,
         _selectedCity,
         _checkInDate,
@@ -104,18 +124,92 @@ class StayEaseViewModel(
         )
     }
 
+    private data class ExtraFilterState(
+        val types: Set<StayType>,
+        val minPrice: Int,
+        val maxPrice: Int,
+        val amenities: Set<String>,
+        val onlyAvailable: Boolean,
+        val sortOption: ExploreSortOption,
+    )
+
+    private val priceAndAvailabilityInputs = combine(
+        _minPriceUsd,
+        _maxPriceUsd,
+        _onlyAvailable,
+        _sortOption,
+    ) { minP, maxP, availOnly, sort ->
+        Triple(minP..maxP, availOnly, sort)
+    }
+
+    private val extraFiltersFlow = combine(
+        _selectedTypes,
+        _selectedAmenities,
+        priceAndAvailabilityInputs,
+    ) { types, amenities, (priceRange, availOnly, sort) ->
+        ExtraFilterState(
+            types = types,
+            minPrice = priceRange.first,
+            maxPrice = priceRange.last,
+            amenities = amenities,
+            onlyAvailable = availOnly,
+            sortOption = sort,
+        )
+    }
+
     val filteredListings: StateFlow<List<Listing>> = combine(
         repository.listings,
         repository.bookings,
-        searchFiltersFlow,
-        _selectedTypes,
-        _maxPriceUsd,
-    ) { _, _, filters, types, maxPrice ->
-        val finalFilters = filters.copy(
-            maxPriceUsd = maxPrice,
-            selectedTypes = types,
-        )
-        repository.searchAvailableListings(finalFilters)
+        primarySearchInputs,
+        extraFiltersFlow,
+    ) { allItems, _, filters, extra ->
+        val base = if (extra.onlyAvailable) {
+            repository.searchAvailableListings(
+                filters.copy(
+                    maxPriceUsd = extra.maxPrice,
+                    selectedTypes = extra.types,
+                )
+            )
+        } else {
+            val q = filters.cityQuery.trim().lowercase()
+            allItems.filter { listing ->
+                val matchesQuery = q.isEmpty() ||
+                    listing.city.lowercase().contains(q) ||
+                    listing.address.lowercase().contains(q) ||
+                    listing.title.lowercase().contains(q)
+                val matchesType = extra.types.isEmpty() || listing.type in extra.types
+                val startingPrice = listing.effectiveRooms.minOfOrNull { it.pricePerNightUsd }
+                    ?: listing.pricePerNightUsd
+                val matchesMax = startingPrice <= extra.maxPrice
+                matchesQuery && matchesType && matchesMax
+            }
+        }
+
+        val refined = base.filter { listing ->
+            val startingPrice = listing.availableRooms.minOfOrNull { it.pricePerNightUsd }
+                ?: listing.pricePerNightUsd
+            val matchesMinPrice = startingPrice >= extra.minPrice
+            val matchesAmenities = extra.amenities.isEmpty() || extra.amenities.all { required ->
+                listing.amenities.any { it.contains(required, ignoreCase = true) }
+            }
+            matchesMinPrice && matchesAmenities
+        }
+
+        when (extra.sortOption) {
+            ExploreSortOption.RECOMMENDED -> refined.sortedWith(
+                compareByDescending<Listing> { it.isFeatured }.thenByDescending { it.rating }
+            )
+            ExploreSortOption.PRICE_LOW_HIGH -> refined.sortedBy {
+                it.availableRooms.minOfOrNull { r -> r.pricePerNightUsd } ?: it.pricePerNightUsd
+            }
+            ExploreSortOption.PRICE_HIGH_LOW -> refined.sortedByDescending {
+                it.availableRooms.minOfOrNull { r -> r.pricePerNightUsd } ?: it.pricePerNightUsd
+            }
+            ExploreSortOption.TOP_RATED -> refined.sortedByDescending { it.rating }
+            ExploreSortOption.NEWEST -> refined.sortedWith(
+                compareByDescending<Listing> { it.isNew }.thenByDescending { it.rating }
+            )
+        }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -131,12 +225,12 @@ class StayEaseViewModel(
 
     fun onCityQueryChanged(query: String) {
         _cityQuery.value = query
-        if (query.isNotEmpty() && _selectedCity.value != "All") {
+        if (query.isNotBlank() && _selectedCity.value != "All") {
             _selectedCity.value = "All"
         }
     }
 
-    fun onCityChipSelected(city: String) {
+    fun onCitySelected(city: String) {
         _selectedCity.value = city
         if (city != "All") {
             _cityQuery.value = ""
@@ -177,15 +271,44 @@ class StayEaseViewModel(
         }
     }
 
+    fun onMinPriceChanged(price: Int) {
+        _minPriceUsd.value = price.coerceIn(0, _maxPriceUsd.value)
+    }
+
     fun onMaxPriceChanged(price: Int) {
-        _maxPriceUsd.value = price
+        val clamped = price.coerceAtLeast(10)
+        _maxPriceUsd.value = clamped
+        if (_minPriceUsd.value > clamped) {
+            _minPriceUsd.value = 0
+        }
+    }
+
+    fun toggleAmenityFilter(amenity: String) {
+        val current = _selectedAmenities.value
+        _selectedAmenities.value = if (amenity in current) {
+            current - amenity
+        } else {
+            current + amenity
+        }
+    }
+
+    fun onOnlyAvailableChanged(enabled: Boolean) {
+        _onlyAvailable.value = enabled
+    }
+
+    fun onSortOptionChanged(option: ExploreSortOption) {
+        _sortOption.value = option
     }
 
     fun resetSearchFilters() {
         _cityQuery.value = ""
         _selectedCity.value = "All"
         _selectedTypes.value = emptySet()
+        _minPriceUsd.value = 0
         _maxPriceUsd.value = 300
+        _selectedAmenities.value = emptySet()
+        _onlyAvailable.value = true
+        _sortOption.value = ExploreSortOption.RECOMMENDED
         _guestsCount.value = 2
     }
 

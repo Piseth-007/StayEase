@@ -1,7 +1,9 @@
 package com.example.stayease
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
@@ -24,9 +26,12 @@ class MainActivity : ComponentActivity() {
 
         StayEaseRepositoryProvider.initialize(applicationContext)
 
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
         setContent {
-            StayEaseTheme {
+            StayEaseTheme(darkTheme = false) {
                 var showSplash by rememberSaveable { mutableStateOf(true) }
 
                 Surface(
@@ -35,7 +40,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     Crossfade(
                         targetState = showSplash,
-                        animationSpec = tween(durationMillis = 420),
+                        animationSpec = tween(durationMillis = 360),
                         label = "splashCrossfade",
                     ) { isSplashing ->
                         if (isSplashing) {
