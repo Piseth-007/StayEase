@@ -72,6 +72,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stayease.model.BookingStatus
 import com.example.stayease.model.User
 import com.example.stayease.model.UserRole
+import com.example.stayease.notifications.NotificationsOffBanner
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.StayEaseScreenHeader
 import com.example.stayease.ui.theme.AppBackground
@@ -102,6 +103,8 @@ fun ProfileScreen(
     onSavedStaysClick: () -> Unit = {},
     onExploreClick: () -> Unit = onBackClick,
     modifier: Modifier = Modifier,
+    isNotificationPermissionGranted: Boolean = true,
+    onRequestNotificationPermission: () -> Unit = {},
 ) {
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
     val bookings by viewModel.bookings.collectAsStateWithLifecycle()
@@ -133,6 +136,8 @@ fun ProfileScreen(
         onSignOutClick = onSignOutClick,
         onMyTripsClick = onMyTripsClick,
         onSavedStaysClick = onSavedStaysClick,
+        isNotificationPermissionGranted = isNotificationPermissionGranted,
+        onRequestNotificationPermission = onRequestNotificationPermission,
         modifier = modifier,
     )
 }
@@ -164,6 +169,8 @@ private fun ProfileScreenContent(
     onMyTripsClick: () -> Unit = {},
     onSavedStaysClick: () -> Unit = {},
     modifier: Modifier = Modifier,
+    isNotificationPermissionGranted: Boolean = true,
+    onRequestNotificationPermission: () -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -264,43 +271,67 @@ private fun ProfileScreenContent(
 
             // 3. Account Settings & Notifications
             item {
-                SettingsSection(label = "Settings & Notifications") {
-                    SettingsNavRow(
-                        icon = Icons.Outlined.AttachMoney,
-                        title = "Currency",
-                        trailingValue = preferredCurrency,
-                        onClick = { showCurrencyDialog = true },
-                    )
-                    HorizontalDivider(
-                        color = DividerLight,
-                        modifier = Modifier.padding(start = 52.dp, end = 16.dp),
-                    )
-                    SettingsNavRow(
-                        icon = Icons.Outlined.Language,
-                        title = "Language",
-                        trailingValue = preferredLanguage,
-                        onClick = { showLanguageDialog = true },
-                    )
-                    HorizontalDivider(
-                        color = DividerLight,
-                        modifier = Modifier.padding(start = 52.dp, end = 16.dp),
-                    )
-                    SettingsSwitchRow(
-                        icon = Icons.Outlined.Notifications,
-                        title = "Booking Notifications",
-                        checked = bookingNotificationsEnabled,
-                        onCheckedChange = onBookingNotificationsToggled,
-                    )
-                    HorizontalDivider(
-                        color = DividerLight,
-                        modifier = Modifier.padding(start = 52.dp, end = 16.dp),
-                    )
-                    SettingsSwitchRow(
-                        icon = Icons.Outlined.LocalOffer,
-                        title = "Offers & New Rooms",
-                        checked = dealAlertsEnabled,
-                        onCheckedChange = onDealAlertsToggled,
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (!isNotificationPermissionGranted) {
+                        NotificationsOffBanner(
+                            onTurnOnClick = onRequestNotificationPermission,
+                            message = "Notifications are currently disabled on this device.",
+                        )
+                    }
+                    SettingsSection(label = "Settings & Notifications") {
+                        SettingsNavRow(
+                            icon = Icons.Outlined.AttachMoney,
+                            title = "Currency",
+                            trailingValue = preferredCurrency,
+                            onClick = { showCurrencyDialog = true },
+                        )
+                        HorizontalDivider(
+                            color = DividerLight,
+                            modifier = Modifier.padding(start = 52.dp, end = 16.dp),
+                        )
+                        SettingsNavRow(
+                            icon = Icons.Outlined.Language,
+                            title = "Language",
+                            trailingValue = preferredLanguage,
+                            onClick = { showLanguageDialog = true },
+                        )
+                        HorizontalDivider(
+                            color = DividerLight,
+                            modifier = Modifier.padding(start = 52.dp, end = 16.dp),
+                        )
+                        SettingsSwitchRow(
+                            icon = Icons.Outlined.Notifications,
+                            title = "Booking Notifications",
+                            subtitle = if (!isNotificationPermissionGranted) "Off in system settings" else null,
+                            checked = bookingNotificationsEnabled && isNotificationPermissionGranted,
+                            onCheckedChange = { enabled ->
+                                if (enabled && !isNotificationPermissionGranted) {
+                                    onBookingNotificationsToggled(true)
+                                    onRequestNotificationPermission()
+                                } else {
+                                    onBookingNotificationsToggled(enabled)
+                                }
+                            },
+                        )
+                        HorizontalDivider(
+                            color = DividerLight,
+                            modifier = Modifier.padding(start = 52.dp, end = 16.dp),
+                        )
+                        SettingsSwitchRow(
+                            icon = Icons.Outlined.LocalOffer,
+                            title = "Offers & New Rooms",
+                            subtitle = if (!isNotificationPermissionGranted) "Off in system settings" else null,
+                            checked = dealAlertsEnabled && isNotificationPermissionGranted,
+                            onCheckedChange = { enabled ->
+                                if (enabled && !isNotificationPermissionGranted) {
+                                    onDealAlertsToggled(true)
+                                    onRequestNotificationPermission()
+                                } else {
+                                    onDealAlertsToggled(enabled)
+                                }
+                            },
+                        )
+                    }
                 }
             }
 
@@ -873,6 +904,7 @@ private fun SettingsSwitchRow(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    subtitle: String? = null,
 ) {
     Row(
         modifier = Modifier
@@ -888,13 +920,21 @@ private fun SettingsSwitchRow(
             modifier = Modifier.size(21.dp),
         )
         Spacer(modifier = Modifier.width(14.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            color = TextPrimary,
-            modifier = Modifier.weight(1f),
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = TextPrimary,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary,
+                )
+            }
+        }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,

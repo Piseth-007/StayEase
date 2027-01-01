@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,16 +41,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.stayease.data.MockStayEaseRepository
 import com.example.stayease.model.Booking
 import com.example.stayease.model.Listing
 import com.example.stayease.model.calculateNights
+import com.example.stayease.notifications.StayEaseNotificationHelper
 import com.example.stayease.ui.StayEaseViewModel
+import com.example.stayease.util.StayEaseDeviceActions
 import com.example.stayease.ui.components.BookingDisplayStatusBadge
 import com.example.stayease.ui.components.ListingPhoto
 import com.example.stayease.ui.components.StayEaseScreenHeader
@@ -95,6 +100,8 @@ fun BookingConfirmScreen(
     onDone: () -> Unit = onBack,
     initialConfirmedBooking: Booking? = null,
 ) {
+    val context = LocalContext.current
+    val bookingNotificationsEnabled by viewModel.bookingNotificationsEnabled.collectAsStateWithLifecycle()
     val listing = remember(listingId) { viewModel.getListingById(listingId) }
     val selectedRoom = remember(listing, roomId) {
         listing?.effectiveRooms?.firstOrNull { it.id == roomId }
@@ -150,7 +157,15 @@ fun BookingConfirmScreen(
                                         ) { result ->
                                             isSubmitting = false
                                             result
-                                                .onSuccess { confirmedBooking = it }
+                                                .onSuccess { booking ->
+                                                    confirmedBooking = booking
+                                                    if (bookingNotificationsEnabled) {
+                                                        StayEaseNotificationHelper.showBookingConfirmedNotification(
+                                                            context = context,
+                                                            booking = booking,
+                                                        )
+                                                    }
+                                                }
                                                 .onFailure {
                                                     errorMessage = it.message
                                                         ?: "Could not complete your booking request. Please try again."
@@ -174,7 +189,10 @@ fun BookingConfirmScreen(
         ) {
             when {
                 listing == null -> ListingNotFound(onBack = onBack)
-                confirmedBooking != null -> ConfirmedBody(booking = confirmedBooking!!)
+                confirmedBooking != null -> ConfirmedBody(
+                    booking = confirmedBooking!!,
+                    onShareBooking = { StayEaseDeviceActions.shareBooking(context, confirmedBooking!!) },
+                )
                 else -> ReviewBody(
                     listing = listing,
                     roomName = effectiveRoomName,
@@ -432,7 +450,10 @@ private fun ReviewBottomBar(
 }
 
 @Composable
-private fun ConfirmedBody(booking: Booking) {
+private fun ConfirmedBody(
+    booking: Booking,
+    onShareBooking: () -> Unit = {},
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -500,6 +521,28 @@ private fun ConfirmedBody(booking: Booking) {
                 modifier = Modifier.padding(vertical = 10.dp),
             )
             DetailRow("Total amount", "$${booking.totalPriceUsd} USD", emphasize = true)
+        }
+
+        OutlinedButton(
+            onClick = onShareBooking,
+            shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
+            border = BorderStroke(1.dp, BorderLight),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = ForestGreen),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(StayEaseSpacing.buttonHeight),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Share,
+                contentDescription = "Share booking",
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Share Booking Details",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Medium,
+            )
         }
     }
 }

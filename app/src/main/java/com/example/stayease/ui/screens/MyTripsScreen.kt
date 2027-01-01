@@ -1,5 +1,9 @@
 package com.example.stayease.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,41 +23,55 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.EventNote
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stayease.R
 import com.example.stayease.model.Booking
 import com.example.stayease.model.BookingStatus
 import com.example.stayease.model.StayType
+import com.example.stayease.notifications.StayEaseNotificationHelper
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.BookingCardItem
 import com.example.stayease.ui.components.BookingDisplayStatus
 import com.example.stayease.ui.components.FilterOptionChip
 import com.example.stayease.ui.components.StayEaseScreenHeader
+import com.example.stayease.ui.components.StayPhotoImage
 import com.example.stayease.ui.components.toDisplayStatus
 import com.example.stayease.ui.theme.AppBackground
 import com.example.stayease.ui.theme.AppSurface
+import com.example.stayease.ui.theme.BorderLight
 import com.example.stayease.ui.theme.ForestGreen
 import com.example.stayease.ui.theme.SoftSageLight
 import com.example.stayease.ui.theme.StatusRejectedText
@@ -61,7 +79,10 @@ import com.example.stayease.ui.theme.StayEaseSpacing
 import com.example.stayease.ui.theme.StayEaseTheme
 import com.example.stayease.ui.theme.TextPrimary
 import com.example.stayease.ui.theme.TextSecondary
+import com.example.stayease.util.StayEaseDeviceActions
+import java.io.File
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 @Composable
 fun MyTripsScreen(
@@ -71,10 +92,17 @@ fun MyTripsScreen(
     modifier: Modifier = Modifier,
 ) {
     val bookings by viewModel.bookings.collectAsStateWithLifecycle()
+    val bookingNotificationsEnabled by viewModel.bookingNotificationsEnabled.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     MyTripsContent(
         bookings = bookings,
-        onCancelBooking = viewModel::cancelBooking,
+        onCancelBooking = { booking ->
+            viewModel.cancelBooking(booking.id)
+            if (bookingNotificationsEnabled) {
+                StayEaseNotificationHelper.showBookingCancelledNotification(context, booking)
+            }
+        },
         onExploreClick = onExploreClick,
         onListingClick = onListingClick,
         modifier = modifier,
@@ -84,13 +112,50 @@ fun MyTripsScreen(
 @Composable
 private fun MyTripsContent(
     bookings: List<Booking>,
-    onCancelBooking: (String) -> Unit,
+    onCancelBooking: (Booking) -> Unit,
     onExploreClick: () -> Unit,
     onListingClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
     var bookingToCancel by remember { mutableStateOf<Booking?>(null) }
     var selectedStatus by rememberSaveable { mutableStateOf<BookingDisplayStatus?>(null) }
+    var pendingReceiptBookingId by remember { mutableStateOf<String?>(null) }
+    var viewingReceiptBooking by remember { mutableStateOf<Pair<Booking, String>?>(null) }
+    var receiptRevision by remember { mutableIntStateOf(0) }
+
+    // Zero-permission Android Photo Picker (PickVisualMedia) -> copies into app filesDir
+    val receiptPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        val bookingId = pendingReceiptBookingId
+        pendingReceiptBookingId = null
+        if (uri != null && bookingId != null) {
+            coroutineScope.launch {
+                val savedPath = StayEaseDeviceActions.saveLocalReceiptPhoto(
+                    context = context,
+                    bookingId = bookingId,
+                    sourceUri = uri,
+                )
+                if (savedPath != null) {
+                    receiptRevision += 1
+                    snackbarHostState.showSnackbar("Receipt photo saved on this device.")
+                } else {
+                    snackbarHostState.showSnackbar("Could not save receipt photo.")
+                }
+            }
+        }
+    }
+
+    val launchReceiptPicker: (String) -> Unit = { bookingId ->
+        pendingReceiptBookingId = bookingId
+        receiptPickerLauncher.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+        )
+    }
 
     val filteredBookings = remember(bookings, selectedStatus) {
         if (selectedStatus == null) {
@@ -134,7 +199,7 @@ private fun MyTripsContent(
             confirmButton = {
                 Button(
                     onClick = {
-                        onCancelBooking(booking.id)
+                        onCancelBooking(booking)
                         bookingToCancel = null
                     },
                     shape = RoundedCornerShape(StayEaseSpacing.chipRadius),
@@ -154,6 +219,93 @@ private fun MyTripsContent(
         )
     }
 
+    viewingReceiptBooking?.let { (booking, photoPath) ->
+        Dialog(onDismissRequest = { viewingReceiptBooking = null }) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = AppSurface,
+                border = BorderStroke(1.dp, BorderLight),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Saved Receipt Photo",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = TextPrimary,
+                            )
+                            Text(
+                                text = "${booking.listingTitle} · Ref ${booking.referenceCode}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextSecondary,
+                            )
+                        }
+                        IconButton(onClick = { viewingReceiptBooking = null }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Close receipt preview",
+                                tint = TextSecondary,
+                            )
+                        }
+                    }
+
+                    StayPhotoImage(
+                        model = File(photoPath),
+                        contentDescription = "Receipt photo for ${booking.listingTitle}",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(280.dp)
+                            .clip(RoundedCornerShape(14.dp)),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                StayEaseDeviceActions.deleteLocalReceiptPhoto(context, booking.id)
+                                receiptRevision += 1
+                                viewingReceiptBooking = null
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(StayEaseSpacing.chipRadius),
+                            border = BorderStroke(1.dp, BorderLight),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusRejectedText),
+                        ) {
+                            Text("Remove", style = MaterialTheme.typography.labelLarge)
+                        }
+                        Button(
+                            onClick = {
+                                viewingReceiptBooking = null
+                                launchReceiptPicker(booking.id)
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(StayEaseSpacing.chipRadius),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ForestGreen,
+                                contentColor = Color.White,
+                            ),
+                        ) {
+                            Text("Replace", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     val subtitle = when (bookings.size) {
         0 -> "Track your upcoming and past stays"
         1 -> "1 booking"
@@ -167,6 +319,12 @@ private fun MyTripsContent(
             StayEaseScreenHeader(
                 title = "My Bookings",
                 subtitle = subtitle,
+            )
+        },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(bottom = 84.dp),
             )
         },
     ) { innerPadding ->
@@ -282,10 +440,19 @@ private fun MyTripsContent(
                         items = filteredBookings,
                         key = { it.id },
                     ) { booking ->
+                        val receiptPath = remember(booking.id, receiptRevision) {
+                            StayEaseDeviceActions.getLocalReceiptPhotoPath(context, booking.id)
+                        }
                         BookingCardItem(
                             booking = booking,
                             onCancelClick = { bookingToCancel = booking },
                             onListingClick = { onListingClick(booking.listingId) },
+                            receiptPhotoPath = receiptPath,
+                            onAttachReceiptClick = { launchReceiptPicker(booking.id) },
+                            onViewReceiptClick = receiptPath?.let { path ->
+                                { viewingReceiptBooking = booking to path }
+                            },
+                            onShareClick = { StayEaseDeviceActions.shareBooking(context, booking) },
                         )
                     }
                 }

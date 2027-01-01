@@ -72,6 +72,7 @@ import com.example.stayease.R
 import com.example.stayease.model.BookingStatus
 import com.example.stayease.model.Listing
 import com.example.stayease.model.StayType
+import com.example.stayease.notifications.NotificationsOffBanner
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.FilterDialog
 import com.example.stayease.ui.components.FilterOptionChip
@@ -120,6 +121,8 @@ fun SearchHomeScreen(
     onMyTripsClick: () -> Unit,
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isNotificationPermissionGranted: Boolean = true,
+    onRequestNotificationPermission: () -> Unit = {},
 ) {
     val allListings by viewModel.allListings.collectAsStateWithLifecycle()
     val bookings by viewModel.bookings.collectAsStateWithLifecycle()
@@ -162,6 +165,8 @@ fun SearchHomeScreen(
         onOpenSearchResults = onOpenSearchResults,
         onMyTripsClick = onMyTripsClick,
         onProfileClick = onProfileClick,
+        isNotificationPermissionGranted = isNotificationPermissionGranted,
+        onRequestNotificationPermission = onRequestNotificationPermission,
         modifier = modifier,
     )
 }
@@ -194,6 +199,8 @@ private fun SearchHomeScreenContent(
     onMyTripsClick: () -> Unit,
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isNotificationPermissionGranted: Boolean = true,
+    onRequestNotificationPermission: () -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
     var showFilterDialog by remember { mutableStateOf(false) }
@@ -308,6 +315,13 @@ private fun SearchHomeScreenContent(
                         .padding(horizontal = StayEaseSpacing.screenHorizontal),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    if (!isNotificationPermissionGranted) {
+                        NotificationsOffBanner(
+                            onTurnOnClick = onRequestNotificationPermission,
+                            message = "Notifications are off. Turn them on for booking confirmations and offers.",
+                        )
+                    }
+
                     // Location Selector Row
                     Row(
                         modifier = Modifier
@@ -603,6 +617,11 @@ private fun SearchHomeScreenContent(
         HomeNotificationsDialog(
             notifications = notifications,
             isAllRead = notificationsRead,
+            isNotificationPermissionGranted = isNotificationPermissionGranted,
+            onTurnOnNotifications = {
+                showNotificationsDialog = false
+                onRequestNotificationPermission()
+            },
             onMarkAllRead = { notificationsRead = true },
             onNotificationClick = { item ->
                 notificationsRead = true
@@ -1040,6 +1059,8 @@ private data class HomeNotificationItem(
 private fun HomeNotificationsDialog(
     notifications: List<HomeNotificationItem>,
     isAllRead: Boolean,
+    isNotificationPermissionGranted: Boolean,
+    onTurnOnNotifications: () -> Unit,
     onMarkAllRead: () -> Unit,
     onNotificationClick: (HomeNotificationItem) -> Unit,
     onDismiss: () -> Unit,
@@ -1085,6 +1106,14 @@ private fun HomeNotificationsDialog(
                 }
 
                 HorizontalDivider(color = DividerLight)
+
+                if (!isNotificationPermissionGranted) {
+                    NotificationsOffBanner(
+                        onTurnOnClick = onTurnOnNotifications,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                    HorizontalDivider(color = DividerLight)
+                }
 
                 if (notifications.isEmpty()) {
                     Column(

@@ -17,6 +17,8 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.example.stayease.model.UserRole
+import com.example.stayease.notifications.StayEaseNotificationHelper
+import com.example.stayease.notifications.rememberNotificationPermissionController
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.StayEaseBottomNavigationBar
 import com.example.stayease.ui.components.StayEaseBottomTab
@@ -36,9 +38,16 @@ import java.time.LocalDate
 fun StayEaseNavigation(
     modifier: Modifier = Modifier,
     viewModel: StayEaseViewModel = viewModel(),
+    pendingNotificationDestination: String? = null,
+    onNotificationDestinationHandled: () -> Unit = {},
 ) {
     val backStack = rememberNavBackStack(SearchHomeKey)
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
+    val notificationPermission = rememberNotificationPermissionController()
+
+    LaunchedEffect(Unit) {
+        notificationPermission.requestInitialPromptIfNeeded()
+    }
 
     fun popBack() {
         if (backStack.size > 1) {
@@ -73,6 +82,19 @@ fun StayEaseNavigation(
     }
 
     val currentKey = backStack.lastOrNull()
+
+    LaunchedEffect(pendingNotificationDestination) {
+        when (pendingNotificationDestination) {
+            StayEaseNotificationHelper.DEST_BOOKINGS -> {
+                switchTab(MyTripsKey)
+                onNotificationDestinationHandled()
+            }
+            StayEaseNotificationHelper.DEST_HOME -> {
+                switchTab(SearchHomeKey)
+                onNotificationDestinationHandled()
+            }
+        }
+    }
     val activeBottomTab = when (currentKey) {
         SearchHomeKey -> StayEaseBottomTab.HOME
         is SearchResultsKey -> StayEaseBottomTab.EXPLORE
@@ -124,6 +146,8 @@ fun StayEaseNavigation(
                         onProfileClick = {
                             switchTab(ProfileKey)
                         },
+                        isNotificationPermissionGranted = notificationPermission.isPermissionGranted,
+                        onRequestNotificationPermission = notificationPermission.requestEnableFromUser,
                     )
                 }
 
@@ -315,6 +339,8 @@ fun StayEaseNavigation(
                         onMyTripsClick = { switchTab(MyTripsKey) },
                         onSavedStaysClick = { switchTab(SavedStaysKey) },
                         onExploreClick = { switchTab(SearchResultsKey(section = "ALL")) },
+                        isNotificationPermissionGranted = notificationPermission.isPermissionGranted,
+                        onRequestNotificationPermission = notificationPermission.requestEnableFromUser,
                     )
                 }
 

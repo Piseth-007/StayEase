@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.Pool
 import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Wifi
@@ -116,6 +117,7 @@ import com.example.stayease.ui.theme.TextPrimary
 import com.example.stayease.ui.theme.TextSecondary
 import com.example.stayease.ui.theme.WarmOrange
 import com.example.stayease.ui.theme.WarmOrangeDeep
+import com.example.stayease.util.StayEaseDeviceActions
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -363,9 +365,12 @@ fun ListingDetailScreen(
                         }
                     }
 
-                    if (onToggleSave != null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Surface(
-                            onClick = onToggleSave,
+                            onClick = { StayEaseDeviceActions.shareListing(context, listing) },
                             shape = CircleShape,
                             color = AppSurface.copy(alpha = 0.92f),
                             border = BorderStroke(1.dp, BorderLight),
@@ -373,11 +378,30 @@ fun ListingDetailScreen(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = if (isSaved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                                    contentDescription = if (isSaved) "Remove from favorites" else "Save property",
-                                    tint = if (isSaved) WarmOrange else TextPrimary,
-                                    modifier = Modifier.size(20.dp),
+                                    imageVector = Icons.Outlined.Share,
+                                    contentDescription = "Share property",
+                                    tint = TextPrimary,
+                                    modifier = Modifier.size(19.dp),
                                 )
+                            }
+                        }
+
+                        if (onToggleSave != null) {
+                            Surface(
+                                onClick = onToggleSave,
+                                shape = CircleShape,
+                                color = AppSurface.copy(alpha = 0.92f),
+                                border = BorderStroke(1.dp, BorderLight),
+                                modifier = Modifier.size(42.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (isSaved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                        contentDescription = if (isSaved) "Remove from favorites" else "Save property",
+                                        tint = if (isSaved) WarmOrange else TextPrimary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
                             }
                         }
                     }

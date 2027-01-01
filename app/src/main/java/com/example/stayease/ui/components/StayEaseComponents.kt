@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.EventNote
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.Cottage
 import androidx.compose.material.icons.filled.Favorite
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -108,6 +110,7 @@ import com.example.stayease.ui.theme.TextPrimary
 import com.example.stayease.ui.theme.TextSecondary
 import com.example.stayease.ui.theme.WarmOrange
 import com.example.stayease.ui.theme.WarmOrangeSoft
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -637,6 +640,10 @@ fun BookingCardItem(
     modifier: Modifier = Modifier,
     showGuestDetails: Boolean = false,
     onListingClick: (() -> Unit)? = null,
+    receiptPhotoPath: String? = null,
+    onAttachReceiptClick: (() -> Unit)? = null,
+    onViewReceiptClick: (() -> Unit)? = null,
+    onShareClick: (() -> Unit)? = null,
 ) {
     val displayStatus = remember(booking.status, booking.checkOutDate) {
         booking.toDisplayStatus()
@@ -785,9 +792,52 @@ fun BookingCardItem(
                 }
             }
 
+            // Optional On-Device Receipt Photo Strip (stored only in app filesDir)
+            if (!receiptPhotoPath.isNullOrBlank()) {
+                Surface(
+                    onClick = { onViewReceiptClick?.invoke() ?: onAttachReceiptClick?.invoke() },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    color = SoftSageLight,
+                    border = BorderStroke(1.dp, BorderLight),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        StayPhotoImage(
+                            model = File(receiptPhotoPath),
+                            contentDescription = "Saved booking receipt",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(8.dp)),
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "Receipt photo saved",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = TextPrimary,
+                            )
+                            Text(
+                                text = "Stored on this device · Tap to view",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                            )
+                        }
+                    }
+                }
+            }
+
             HorizontalDivider(color = DividerLight, thickness = 1.dp)
 
-            // 3. Footer: Total Price & Contextual Action
+            // 3. Footer: Total Price & Contextual Actions
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -806,54 +856,86 @@ fun BookingCardItem(
                     )
                 }
 
-                when (displayStatus) {
-                    BookingDisplayStatus.CONFIRMED,
-                    BookingDisplayStatus.PENDING -> {
-                        OutlinedButton(
-                            onClick = onCancelClick,
-                            shape = RoundedCornerShape(StayEaseSpacing.chipRadius),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = AppSurface,
-                                contentColor = StatusRejectedText,
-                            ),
-                            border = BorderStroke(1.dp, BorderLight),
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (onAttachReceiptClick != null) {
+                        IconButton(
+                            onClick = onAttachReceiptClick,
+                            modifier = Modifier.size(38.dp),
                         ) {
-                            Text(
-                                text = "Cancel",
-                                style = MaterialTheme.typography.labelLarge,
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ReceiptLong,
+                                contentDescription = if (receiptPhotoPath != null) "Update receipt photo" else "Add receipt photo",
+                                tint = if (receiptPhotoPath != null) ForestGreen else TextSecondary,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     }
-                    BookingDisplayStatus.COMPLETED -> {
-                        if (onListingClick != null) {
-                            TextButton(onClick = onListingClick) {
+                    if (onShareClick != null) {
+                        IconButton(
+                            onClick = onShareClick,
+                            modifier = Modifier.size(38.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Share,
+                                contentDescription = "Share booking",
+                                tint = TextSecondary,
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
+                    }
+
+                    when (displayStatus) {
+                        BookingDisplayStatus.CONFIRMED,
+                        BookingDisplayStatus.PENDING -> {
+                            OutlinedButton(
+                                onClick = onCancelClick,
+                                shape = RoundedCornerShape(StayEaseSpacing.chipRadius),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = AppSurface,
+                                    contentColor = StatusRejectedText,
+                                ),
+                                border = BorderStroke(1.dp, BorderLight),
+                            ) {
                                 Text(
-                                    text = "View property",
+                                    text = "Cancel",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = ForestGreen,
                                 )
                             }
-                        } else {
+                        }
+                        BookingDisplayStatus.COMPLETED -> {
+                            if (onListingClick != null) {
+                                TextButton(onClick = onListingClick) {
+                                    Text(
+                                        text = "View property",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = ForestGreen,
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = "Stay completed",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = TextSecondary,
+                                )
+                            }
+                        }
+                        BookingDisplayStatus.CANCELLED -> {
                             Text(
-                                text = "Stay completed",
+                                text = "Cancelled",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = TextSecondary,
                             )
                         }
-                    }
-                    BookingDisplayStatus.CANCELLED -> {
-                        Text(
-                            text = "Cancelled",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = TextSecondary,
-                        )
-                    }
-                    BookingDisplayStatus.REJECTED -> {
-                        Text(
-                            text = "Request declined",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = StatusRejectedText,
-                        )
+                        BookingDisplayStatus.REJECTED -> {
+                            Text(
+                                text = "Request declined",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = StatusRejectedText,
+                            )
+                        }
                     }
                 }
             }
@@ -1205,6 +1287,14 @@ fun StayPhotoImage(
             )
         }
         model is String && model.isNotBlank() -> {
+            AsyncImage(
+                model = model,
+                contentDescription = contentDescription,
+                contentScale = contentScale,
+                modifier = modifier,
+            )
+        }
+        model is File && model.exists() -> {
             AsyncImage(
                 model = model,
                 contentDescription = contentDescription,

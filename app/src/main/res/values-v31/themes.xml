@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.StayEase" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ivory_background</item>
+        <item name="android:colorPrimary">@color/navy_primary</item>
+        <item name="android:colorAccent">@color/coral_accent</item>
+        <item name="android:windowLightStatusBar">true</item>
+
+        <!-- Hide the Android 12+ system splash icon so StayEaseSplashScreen opens directly -->
+        <item name="android:windowSplashScreenBackground">@color/ivory_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_empty</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
+    </style>
+</resources>
