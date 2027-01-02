@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stayease.R
 import com.example.stayease.model.Listing
 import com.example.stayease.model.StayType
+import com.example.stayease.preferences.LocalAppStrings
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.ListingCardItem
 import com.example.stayease.ui.components.StayEaseScreenHeader
@@ -71,10 +72,11 @@ private fun SavedStaysContent(
     onExploreClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalAppStrings.current
     val subtitle = when (savedListings.size) {
-        0 -> "Save rooms you want to compare later"
-        1 -> "1 saved property"
-        else -> "${savedListings.size} saved properties"
+        0 -> strings.noSavedSubtitle
+        1 -> if (strings.isKhmer) "បានរក្សាទុក 1 ទីតាំង" else "1 saved property"
+        else -> if (strings.isKhmer) "បានរក្សាទុក ${savedListings.size} ទីតាំង" else "${savedListings.size} saved properties"
     }
 
     Scaffold(
@@ -82,7 +84,7 @@ private fun SavedStaysContent(
         containerColor = AppBackground,
         topBar = {
             StayEaseScreenHeader(
-                title = "Favorites",
+                title = strings.favoritesTitle,
                 subtitle = subtitle,
             )
         },
@@ -107,19 +109,19 @@ private fun SavedStaysContent(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Outlined.FavoriteBorder,
-                                contentDescription = "No saved properties",
+                                contentDescription = strings.favoritesEmptyTitle,
                                 tint = ForestGreen,
                                 modifier = Modifier.size(32.dp),
                             )
                         }
                     }
                     Text(
-                        text = "No favorites yet",
+                        text = strings.favoritesEmptyTitle,
                         style = MaterialTheme.typography.titleMedium,
                         color = TextPrimary,
                     )
                     Text(
-                        text = "Tap the heart icon on any property to keep your shortlisted rooms in one place.",
+                        text = strings.favoritesEmptySubtitle,
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary,
                         textAlign = TextAlign.Center,
@@ -135,7 +137,7 @@ private fun SavedStaysContent(
                         modifier = Modifier.height(StayEaseSpacing.buttonHeight),
                     ) {
                         Text(
-                            text = "Explore Rooms",
+                            text = strings.exploreRooms,
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }

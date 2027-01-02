@@ -95,6 +95,8 @@ import com.example.stayease.model.Listing
 import com.example.stayease.model.Review
 import com.example.stayease.model.RoomOption
 import com.example.stayease.model.calculateNights
+import com.example.stayease.preferences.LocalAppCurrency
+import com.example.stayease.preferences.LocalAppStrings
 import com.example.stayease.ui.components.AppDatePickerDialog
 import com.example.stayease.ui.components.StayPhotoImage
 import com.example.stayease.ui.components.StayTypeBadge
@@ -143,6 +145,8 @@ fun ListingDetailScreen(
     onSelectRoom: (RoomOption) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val currency = LocalAppCurrency.current
+    val strings = LocalAppStrings.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -209,12 +213,12 @@ fun ListingDetailScreen(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Text(
-                                    text = "$${selectedRoom?.pricePerNightUsd ?: listing.pricePerNightUsd}",
+                                    text = currency.formatNightly(selectedRoom?.pricePerNightUsd ?: listing.pricePerNightUsd),
                                     style = MaterialTheme.typography.headlineMedium,
                                     color = TextPrimary,
                                 )
                                 Text(
-                                    text = "/ night",
+                                    text = strings.perNight,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary,
                                     modifier = Modifier.padding(bottom = 4.dp),
@@ -238,7 +242,7 @@ fun ListingDetailScreen(
                             modifier = Modifier.height(StayEaseSpacing.buttonHeight),
                         ) {
                             Text(
-                                text = if (selectedRoom != null) "Book Room" else "Unavailable",
+                                text = if (selectedRoom != null) strings.bookRoom else strings.unavailable,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -1620,13 +1624,15 @@ private fun AvailableRoomsSection(
                             verticalAlignment = Alignment.Bottom,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
+                            val roomCurrency = LocalAppCurrency.current
+                            val roomStrings = LocalAppStrings.current
                             Text(
-                                text = "$${room.pricePerNightUsd}",
+                                text = roomCurrency.formatNightly(room.pricePerNightUsd),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = if (isBookable) ForestGreen else TextSecondary,
                             )
                             Text(
-                                text = "/ night",
+                                text = roomStrings.perNight,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = TextSecondary,
                                 modifier = Modifier.padding(bottom = 1.dp),

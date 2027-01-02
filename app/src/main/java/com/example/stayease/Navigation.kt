@@ -3,6 +3,7 @@ package com.example.stayease
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -19,6 +20,10 @@ import androidx.navigation3.ui.NavDisplay
 import com.example.stayease.model.UserRole
 import com.example.stayease.notifications.StayEaseNotificationHelper
 import com.example.stayease.notifications.rememberNotificationPermissionController
+import com.example.stayease.preferences.AppCurrency
+import com.example.stayease.preferences.LocalAppCurrency
+import com.example.stayease.preferences.LocalAppStrings
+import com.example.stayease.preferences.stringsForLanguage
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.StayEaseBottomNavigationBar
 import com.example.stayease.ui.components.StayEaseBottomTab
@@ -43,6 +48,10 @@ fun StayEaseNavigation(
 ) {
     val backStack = rememberNavBackStack(SearchHomeKey)
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
+    val preferredCurrency by viewModel.preferredCurrency.collectAsStateWithLifecycle()
+    val preferredLanguage by viewModel.preferredLanguage.collectAsStateWithLifecycle()
+    val appCurrency = remember(preferredCurrency) { AppCurrency.fromOption(preferredCurrency) }
+    val appStrings = remember(preferredLanguage) { stringsForLanguage(preferredLanguage) }
     val notificationPermission = rememberNotificationPermissionController()
 
     LaunchedEffect(Unit) {
@@ -104,7 +113,11 @@ fun StayEaseNavigation(
         else -> null
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    CompositionLocalProvider(
+        LocalAppCurrency provides appCurrency,
+        LocalAppStrings provides appStrings,
+    ) {
+        Box(modifier = modifier.fillMaxSize()) {
         NavDisplay(
             modifier = Modifier.fillMaxSize(),
             backStack = backStack,
@@ -383,5 +396,6 @@ fun StayEaseNavigation(
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
+    }
     }
 }

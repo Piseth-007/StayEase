@@ -73,6 +73,8 @@ import com.example.stayease.model.BookingStatus
 import com.example.stayease.model.Listing
 import com.example.stayease.model.StayType
 import com.example.stayease.notifications.NotificationsOffBanner
+import com.example.stayease.preferences.LocalAppCurrency
+import com.example.stayease.preferences.LocalAppStrings
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.FilterDialog
 import com.example.stayease.ui.components.FilterOptionChip
@@ -202,6 +204,8 @@ private fun SearchHomeScreenContent(
     isNotificationPermissionGranted: Boolean = true,
     onRequestNotificationPermission: () -> Unit = {},
 ) {
+    val currency = LocalAppCurrency.current
+    val strings = LocalAppStrings.current
     val focusManager = LocalFocusManager.current
     var showFilterDialog by remember { mutableStateOf(false) }
     var showLocationDialog by remember { mutableStateOf(false) }
@@ -254,7 +258,7 @@ private fun SearchHomeScreenContent(
                     HomeNotificationItem(
                         id = "notif-promo-${promo.id}",
                         title = "${promo.discountPercent}% seasonal offer",
-                        message = "${promo.title} in ${promo.city} — from $${promo.pricePerNightUsd}/night.",
+                        message = "${promo.title} in ${promo.city} — from ${currency.formatNightly(promo.pricePerNightUsd)} ${strings.perNight}.",
                         timeLabel = "Offer",
                         isHighlight = true,
                         listing = promo,
@@ -292,7 +296,7 @@ private fun SearchHomeScreenContent(
         topBar = {
             StayEaseTopHeader(
                 userName = userName,
-                greetingText = "Find your next room",
+                greetingText = strings.greetingFindRoom,
                 unreadNotificationsCount = unreadCount,
                 onNotificationsClick = { showNotificationsDialog = true },
                 onProfileClick = onProfileClick,
@@ -318,7 +322,8 @@ private fun SearchHomeScreenContent(
                     if (!isNotificationPermissionGranted) {
                         NotificationsOffBanner(
                             onTurnOnClick = onRequestNotificationPermission,
-                            message = "Notifications are off. Turn them on for booking confirmations and offers.",
+                            title = strings.notificationsOffTitle,
+                            message = strings.notificationsOffHomeMessage,
                         )
                     }
 
@@ -364,7 +369,7 @@ private fun SearchHomeScreenContent(
                             modifier = Modifier.weight(1f),
                             placeholder = {
                                 Text(
-                                    text = "Search district, city, or property...",
+                                    text = strings.searchPlaceholder,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = TextSecondary,
                                     maxLines = 1,
@@ -459,7 +464,7 @@ private fun SearchHomeScreenContent(
                         horizontalArrangement = Arrangement.spacedBy(StayEaseSpacing.sm),
                     ) {
                         FilterOptionChip(
-                            label = "All Rooms",
+                            label = strings.all,
                             selected = activeCategory == null,
                             onClick = { activeCategory = null },
                         )
@@ -499,8 +504,8 @@ private fun SearchHomeScreenContent(
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             HomeSectionHeader(
-                                title = "Featured properties",
-                                actionLabel = "See all",
+                                title = strings.featuredProperties,
+                                actionLabel = strings.seeAll,
                                 onActionClick = { onOpenSearchResults("FEATURED") },
                             )
 
@@ -525,8 +530,8 @@ private fun SearchHomeScreenContent(
                 if (recommendedRooms.isNotEmpty()) {
                     item {
                         HomeSectionHeader(
-                            title = "Recommended rooms",
-                            actionLabel = "Explore",
+                            title = strings.recommendedForYou,
+                            actionLabel = strings.navExplore,
                             onActionClick = { onOpenSearchResults("ALL") },
                         )
                     }
@@ -547,8 +552,8 @@ private fun SearchHomeScreenContent(
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             HomeSectionHeader(
-                                title = "Recently added",
-                                actionLabel = "See all",
+                                title = strings.recentlyAdded,
+                                actionLabel = strings.seeAll,
                                 onActionClick = { onOpenSearchResults("NEW") },
                             )
 
@@ -790,21 +795,23 @@ private fun FeaturedPropertyCard(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    val currency = LocalAppCurrency.current
+                    val strings = LocalAppStrings.current
                     if (listing.isPromotion) {
                         Text(
-                            text = "$${listing.originalPriceUsd}",
+                            text = currency.formatNightly(listing.originalPriceUsd),
                             style = MaterialTheme.typography.labelMedium,
                             color = TextSecondary,
                             textDecoration = TextDecoration.LineThrough,
                         )
                     }
                     Text(
-                        text = "$$startingPrice",
+                        text = currency.formatNightly(startingPrice),
                         style = MaterialTheme.typography.titleSmall,
                         color = ForestGreen,
                     )
                     Text(
-                        text = "/ night",
+                        text = strings.perNight,
                         style = MaterialTheme.typography.labelMedium,
                         color = TextSecondary,
                     )
@@ -868,13 +875,15 @@ private fun RecentlyAddedRow(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
+                    val currency = LocalAppCurrency.current
+                    val strings = LocalAppStrings.current
                     Text(
-                        text = "$$startingPrice",
+                        text = currency.formatNightly(startingPrice),
                         style = MaterialTheme.typography.titleSmall,
                         color = ForestGreen,
                     )
                     Text(
-                        text = "/ night",
+                        text = strings.perNight,
                         style = MaterialTheme.typography.labelMedium,
                         color = TextSecondary,
                     )

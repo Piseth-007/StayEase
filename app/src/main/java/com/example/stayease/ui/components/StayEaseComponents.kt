@@ -85,6 +85,8 @@ import com.example.stayease.model.Booking
 import com.example.stayease.model.BookingStatus
 import com.example.stayease.model.Listing
 import com.example.stayease.model.StayType
+import com.example.stayease.preferences.LocalAppCurrency
+import com.example.stayease.preferences.LocalAppStrings
 import com.example.stayease.ui.theme.AppBackground
 import com.example.stayease.ui.theme.AppSurface
 import com.example.stayease.ui.theme.AppSurfaceSubtle
@@ -523,25 +525,27 @@ fun ListingCardItem(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val currency = LocalAppCurrency.current
+                    val strings = LocalAppStrings.current
                     Row(
                         verticalAlignment = Alignment.Bottom,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         if (listing.isPromotion) {
                             Text(
-                                text = "$${listing.originalPriceUsd}",
+                                text = currency.formatNightly(listing.originalPriceUsd),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary,
                                 textDecoration = TextDecoration.LineThrough,
                             )
                         }
                         Text(
-                            text = "$$startingPrice",
+                            text = currency.formatNightly(startingPrice),
                             style = MaterialTheme.typography.titleMedium,
                             color = ForestGreen,
                         )
                         Text(
-                            text = "/ night",
+                            text = strings.perNight,
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary,
                             modifier = Modifier.padding(bottom = 1.dp),
@@ -562,7 +566,7 @@ fun ListingCardItem(
                         }
                     } else if (!listing.isAvailable || openRoomsCount == 0) {
                         Text(
-                            text = "Unavailable",
+                            text = strings.unavailable,
                             style = MaterialTheme.typography.labelMedium,
                             color = StatusCancelledText,
                         )
@@ -645,6 +649,8 @@ fun BookingCardItem(
     onViewReceiptClick: (() -> Unit)? = null,
     onShareClick: (() -> Unit)? = null,
 ) {
+    val currency = LocalAppCurrency.current
+    val strings = LocalAppStrings.current
     val displayStatus = remember(booking.status, booking.checkOutDate) {
         booking.toDisplayStatus()
     }
@@ -744,7 +750,7 @@ fun BookingCardItem(
                         color = TextPrimary,
                     )
                     Text(
-                        text = "${booking.totalNights} ${if (booking.totalNights == 1) "night" else "nights"} · ${booking.guestsCount} ${if (booking.guestsCount == 1) "guest" else "guests"}",
+                        text = "${strings.nightsText(booking.totalNights)} · ${strings.guestsText(booking.guestsCount)}",
                         style = MaterialTheme.typography.labelMedium,
                         color = TextSecondary,
                     )
@@ -821,12 +827,12 @@ fun BookingCardItem(
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             Text(
-                                text = "Receipt photo saved",
+                                text = strings.receiptPhotoSaved,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = TextPrimary,
                             )
                             Text(
-                                text = "Stored on this device · Tap to view",
+                                text = strings.receiptStoredOnDevice,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary,
                             )
@@ -845,12 +851,12 @@ fun BookingCardItem(
             ) {
                 Column {
                     Text(
-                        text = "Total amount",
+                        text = strings.totalAmount,
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
                     )
                     Text(
-                        text = "$${booking.totalPriceUsd} USD",
+                        text = currency.formatTotal(booking.totalPriceUsd),
                         style = MaterialTheme.typography.titleSmall,
                         color = ForestGreen,
                     )
@@ -900,7 +906,7 @@ fun BookingCardItem(
                                 border = BorderStroke(1.dp, BorderLight),
                             ) {
                                 Text(
-                                    text = "Cancel",
+                                    text = strings.cancel,
                                     style = MaterialTheme.typography.labelLarge,
                                 )
                             }
@@ -909,14 +915,14 @@ fun BookingCardItem(
                             if (onListingClick != null) {
                                 TextButton(onClick = onListingClick) {
                                     Text(
-                                        text = "View property",
+                                        text = strings.viewProperty,
                                         style = MaterialTheme.typography.labelLarge,
                                         color = ForestGreen,
                                     )
                                 }
                             } else {
                                 Text(
-                                    text = "Stay completed",
+                                    text = strings.stayCompleted,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = TextSecondary,
                                 )
@@ -924,14 +930,14 @@ fun BookingCardItem(
                         }
                         BookingDisplayStatus.CANCELLED -> {
                             Text(
-                                text = "Cancelled",
+                                text = strings.cancelledLabel,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = TextSecondary,
                             )
                         }
                         BookingDisplayStatus.REJECTED -> {
                             Text(
-                                text = "Request declined",
+                                text = strings.requestDeclined,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = StatusRejectedText,
                             )
@@ -974,6 +980,9 @@ fun FilterDialog(
     onOnlyAvailableChange: ((Boolean) -> Unit)? = null,
     onReset: (() -> Unit)? = null,
 ) {
+    val currency = LocalAppCurrency.current
+    val strings = LocalAppStrings.current
+
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(20.dp),
@@ -995,7 +1004,7 @@ fun FilterDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Filter Rooms",
+                        text = strings.filterRooms,
                         style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary,
                     )
@@ -1005,7 +1014,7 @@ fun FilterDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Close filters",
+                            contentDescription = strings.close,
                             tint = TextSecondary,
                         )
                     }
@@ -1014,7 +1023,7 @@ fun FilterDialog(
                 // 1. Room Categories
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Property Category",
+                        text = strings.propertyCategory,
                         style = MaterialTheme.typography.labelLarge,
                         color = TextPrimary,
                     )
@@ -1043,12 +1052,12 @@ fun FilterDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Price Range",
+                            text = strings.priceRange,
                             style = MaterialTheme.typography.labelLarge,
                             color = TextPrimary,
                         )
                         Text(
-                            text = "$$minPrice – $$maxPrice / night",
+                            text = "${currency.formatRange(minPrice, maxPrice)} ${strings.perNight}",
                             style = MaterialTheme.typography.labelLarge,
                             color = ForestGreen,
                         )
@@ -1074,7 +1083,7 @@ fun FilterDialog(
                     HorizontalDivider(color = DividerLight)
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = "Facilities",
+                            text = strings.facilities,
                             style = MaterialTheme.typography.labelLarge,
                             color = TextPrimary,
                         )
@@ -1103,13 +1112,13 @@ fun FilterDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Available rooms only",
+                                text = strings.availableRoomsOnly,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
                                 color = TextPrimary,
                             )
                             Text(
-                                text = "Hide properties booked on your selected dates",
+                                text = strings.availableRoomsSubtitle,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = TextSecondary,
                             )
@@ -1144,7 +1153,7 @@ fun FilterDialog(
                             border = BorderStroke(1.dp, BorderLight),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary),
                         ) {
-                            Text("Reset", style = MaterialTheme.typography.labelLarge)
+                            Text(strings.reset, style = MaterialTheme.typography.labelLarge)
                         }
                     }
 
@@ -1162,7 +1171,7 @@ fun FilterDialog(
                             contentColor = Color.White,
                         ),
                     ) {
-                        Text("Show Results", style = MaterialTheme.typography.labelLarge)
+                        Text(strings.showResults, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -1372,13 +1381,14 @@ fun StayEaseBottomNavigationBar(
     onTabSelected: (StayEaseBottomTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val items = remember {
+    val strings = LocalAppStrings.current
+    val items = remember(strings) {
         listOf(
-            BottomNavItem(StayEaseBottomTab.HOME, "Home", Icons.Outlined.Home),
-            BottomNavItem(StayEaseBottomTab.EXPLORE, "Explore", Icons.Outlined.Explore),
-            BottomNavItem(StayEaseBottomTab.FAVORITES, "Favorites", Icons.Outlined.FavoriteBorder),
-            BottomNavItem(StayEaseBottomTab.BOOKINGS, "Bookings", Icons.AutoMirrored.Outlined.EventNote),
-            BottomNavItem(StayEaseBottomTab.PROFILE, "Profile", Icons.Outlined.PersonOutline),
+            BottomNavItem(StayEaseBottomTab.HOME, strings.navHome, Icons.Outlined.Home),
+            BottomNavItem(StayEaseBottomTab.EXPLORE, strings.navExplore, Icons.Outlined.Explore),
+            BottomNavItem(StayEaseBottomTab.FAVORITES, strings.navFavorites, Icons.Outlined.FavoriteBorder),
+            BottomNavItem(StayEaseBottomTab.BOOKINGS, strings.navBookings, Icons.AutoMirrored.Outlined.EventNote),
+            BottomNavItem(StayEaseBottomTab.PROFILE, strings.navProfile, Icons.Outlined.PersonOutline),
         )
     }
 

@@ -64,6 +64,8 @@ import com.example.stayease.model.RoomOption
 import com.example.stayease.model.StayType
 import com.example.stayease.model.User
 import com.example.stayease.model.calculateNights
+import com.example.stayease.preferences.LocalAppCurrency
+import com.example.stayease.preferences.LocalAppStrings
 import com.example.stayease.ui.components.FilterOptionChip
 import com.example.stayease.ui.components.StayEaseScreenHeader
 import com.example.stayease.ui.components.StayPhotoImage
@@ -196,13 +198,15 @@ fun GuestInfoScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            val currency = LocalAppCurrency.current
+                            val strings = LocalAppStrings.current
                             Text(
-                                text = "$nights ${if (nights == 1) "night" else "nights"} · $guests ${if (guests == 1) "guest" else "guests"}",
+                                text = "${strings.nightsText(nights)} · ${strings.guestsText(guests)}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = TextSecondary,
                             )
                             Text(
-                                text = "$$totalUsd USD",
+                                text = currency.formatTotal(totalUsd),
                                 style = MaterialTheme.typography.titleLarge,
                                 color = ForestGreen,
                             )
@@ -219,7 +223,7 @@ fun GuestInfoScreen(
                             modifier = Modifier.height(StayEaseSpacing.buttonHeight),
                         ) {
                             Text(
-                                text = "Review Booking",
+                                text = LocalAppStrings.current.reviewBookingTitle,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                             )

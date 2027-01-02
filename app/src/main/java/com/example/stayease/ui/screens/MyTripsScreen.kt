@@ -62,6 +62,7 @@ import com.example.stayease.model.Booking
 import com.example.stayease.model.BookingStatus
 import com.example.stayease.model.StayType
 import com.example.stayease.notifications.StayEaseNotificationHelper
+import com.example.stayease.preferences.LocalAppStrings
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.BookingCardItem
 import com.example.stayease.ui.components.BookingDisplayStatus
@@ -118,6 +119,7 @@ private fun MyTripsContent(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -184,7 +186,7 @@ private fun MyTripsContent(
             },
             title = {
                 Text(
-                    text = "Cancel booking?",
+                    text = strings.cancelBookingTitle,
                     style = MaterialTheme.typography.titleLarge,
                     color = TextPrimary,
                 )
@@ -208,12 +210,12 @@ private fun MyTripsContent(
                         contentColor = Color.White,
                     ),
                 ) {
-                    Text("Cancel Booking", style = MaterialTheme.typography.labelLarge)
+                    Text(strings.cancelBookingAction, style = MaterialTheme.typography.labelLarge)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { bookingToCancel = null }) {
-                    Text("Keep Booking", color = TextSecondary)
+                    Text(strings.keepBooking, color = TextSecondary)
                 }
             },
         )
@@ -240,7 +242,7 @@ private fun MyTripsContent(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Saved Receipt Photo",
+                                text = strings.savedReceiptTitle,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = TextPrimary,
                             )
@@ -284,7 +286,7 @@ private fun MyTripsContent(
                             border = BorderStroke(1.dp, BorderLight),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusRejectedText),
                         ) {
-                            Text("Remove", style = MaterialTheme.typography.labelLarge)
+                            Text(strings.remove, style = MaterialTheme.typography.labelLarge)
                         }
                         Button(
                             onClick = {
@@ -298,7 +300,7 @@ private fun MyTripsContent(
                                 contentColor = Color.White,
                             ),
                         ) {
-                            Text("Replace", style = MaterialTheme.typography.labelLarge)
+                            Text(strings.replace, style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -307,9 +309,9 @@ private fun MyTripsContent(
     }
 
     val subtitle = when (bookings.size) {
-        0 -> "Track your upcoming and past stays"
-        1 -> "1 booking"
-        else -> "${bookings.size} bookings"
+        0 -> strings.trackBookingsSubtitle
+        1 -> if (strings.isKhmer) "ការកក់ 1" else "1 booking"
+        else -> if (strings.isKhmer) "ការកក់ ${bookings.size}" else "${bookings.size} bookings"
     }
 
     Scaffold(
@@ -317,7 +319,7 @@ private fun MyTripsContent(
         containerColor = AppBackground,
         topBar = {
             StayEaseScreenHeader(
-                title = "My Bookings",
+                title = strings.myBookingsTitle,
                 subtitle = subtitle,
             )
         },
@@ -342,7 +344,7 @@ private fun MyTripsContent(
                 horizontalArrangement = Arrangement.spacedBy(StayEaseSpacing.sm),
             ) {
                 FilterOptionChip(
-                    label = if (bookings.isNotEmpty()) "All (${bookings.size})" else "All",
+                    label = if (bookings.isNotEmpty()) "${strings.all} (${bookings.size})" else strings.all,
                     selected = selectedStatus == null,
                     onClick = { selectedStatus = null },
                 )
@@ -385,7 +387,7 @@ private fun MyTripsContent(
                         }
                         Text(
                             text = if (selectedStatus == null) {
-                                "No bookings yet"
+                                strings.noBookingsYet
                             } else {
                                 "No ${selectedStatus!!.label.lowercase()} bookings"
                             },
@@ -394,7 +396,7 @@ private fun MyTripsContent(
                         )
                         Text(
                             text = if (selectedStatus == null) {
-                                "Browse available rooms across Phnom Penh and Cambodia to make your first booking."
+                                strings.noBookingsSubtitle
                             } else {
                                 "Bookings with ${selectedStatus!!.label.lowercase()} status will appear here."
                             },
@@ -419,7 +421,7 @@ private fun MyTripsContent(
                             modifier = Modifier.height(StayEaseSpacing.buttonHeight),
                         ) {
                             Text(
-                                text = if (selectedStatus != null) "Show All Bookings" else "Explore Rooms",
+                                text = if (selectedStatus != null) strings.showAllBookings else strings.exploreRooms,
                                 style = MaterialTheme.typography.labelLarge,
                             )
                         }

@@ -53,6 +53,8 @@ import com.example.stayease.model.Booking
 import com.example.stayease.model.Listing
 import com.example.stayease.model.calculateNights
 import com.example.stayease.notifications.StayEaseNotificationHelper
+import com.example.stayease.preferences.LocalAppCurrency
+import com.example.stayease.preferences.LocalAppStrings
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.util.StayEaseDeviceActions
 import com.example.stayease.ui.components.BookingDisplayStatusBadge
@@ -230,6 +232,8 @@ private fun ReviewBody(
     guests: Int,
     errorMessage: String?,
 ) {
+    val currency = LocalAppCurrency.current
+    val strings = LocalAppStrings.current
     val nights = calculateNights(checkIn, checkOut)
     val roomSubtotal = nights * pricePerNightUsd
     val totalUsd = roomSubtotal
@@ -327,14 +331,14 @@ private fun ReviewBody(
 
         // 4. Transparent Price Breakdown
         SectionBlock(title = "Price breakdown") {
-            DetailRow("Room rate ($$pricePerNightUsd × $nights ${if (nights == 1) "night" else "nights"})", "$$roomSubtotal USD")
-            DetailRow("Service & booking fee", "$0 (Included)")
+            DetailRow("Room rate (${currency.formatNightly(pricePerNightUsd)} × ${strings.nightsText(nights)})", currency.formatTotal(roomSubtotal))
+            DetailRow("Service & booking fee", "${currency.formatNightly(0)} (Included)")
             DetailRow("Taxes & local charges", "Included")
             HorizontalDivider(
                 color = DividerLight,
                 modifier = Modifier.padding(vertical = 10.dp),
             )
-            DetailRow("Total due", "$$totalUsd USD", emphasize = true)
+            DetailRow("Total due", currency.formatTotal(totalUsd), emphasize = true)
         }
 
         // 5. Rental Conditions
@@ -435,12 +439,12 @@ private fun ReviewBottomBar(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "Confirming availability...",
+                    text = LocalAppStrings.current.confirmingAvailability,
                     style = MaterialTheme.typography.labelLarge,
                 )
             } else {
                 Text(
-                    text = "Confirm Booking · $$totalUsd USD",
+                    text = "${LocalAppStrings.current.confirmBooking} · ${LocalAppCurrency.current.formatTotal(totalUsd)}",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -520,7 +524,7 @@ private fun ConfirmedBody(
                 color = DividerLight,
                 modifier = Modifier.padding(vertical = 10.dp),
             )
-            DetailRow("Total amount", "$${booking.totalPriceUsd} USD", emphasize = true)
+            DetailRow(LocalAppStrings.current.totalAmount, LocalAppCurrency.current.formatTotal(booking.totalPriceUsd), emphasize = true)
         }
 
         OutlinedButton(
@@ -534,12 +538,12 @@ private fun ConfirmedBody(
         ) {
             Icon(
                 imageVector = Icons.Outlined.Share,
-                contentDescription = "Share booking",
+                contentDescription = LocalAppStrings.current.shareBookingDetails,
                 modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "Share Booking Details",
+                text = LocalAppStrings.current.shareBookingDetails,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Medium,
             )

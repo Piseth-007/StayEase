@@ -18,6 +18,8 @@ import androidx.core.content.edit
 import com.example.stayease.MainActivity
 import com.example.stayease.R
 import com.example.stayease.model.Booking
+import com.example.stayease.preferences.AppCurrency
+import com.example.stayease.preferences.StayEaseAppPreferences
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -117,11 +119,13 @@ object StayEaseNotificationHelper {
         val nightsLabel = if (booking.totalNights == 1) "1 night" else "${booking.totalNights} nights"
         val dateSpan = "${booking.checkInDate.format(shortDateFormatter)} – ${booking.checkOutDate.format(shortDateFormatter)}"
         val roomLabel = booking.roomName.ifBlank { "Room" }
+        val formattedTotal = AppCurrency.fromOption(StayEaseAppPreferences.preferredCurrency.value)
+            .formatTotal(booking.totalPriceUsd)
 
-        val shortBody = "${booking.listingTitle} · $nightsLabel · $${booking.totalPriceUsd} USD"
+        val shortBody = "${booking.listingTitle} · $nightsLabel · $formattedTotal"
         val expandedBody = buildString {
             append("Ref ${booking.referenceCode} · ${booking.listingTitle} ($roomLabel)\n")
-            append("$dateSpan · $nightsLabel · $${booking.totalPriceUsd} USD total.\n")
+            append("$dateSpan · $nightsLabel · $formattedTotal total.\n")
             append("Tap to open My Bookings.")
         }
 

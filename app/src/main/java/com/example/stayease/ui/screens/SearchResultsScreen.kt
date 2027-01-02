@@ -63,6 +63,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.stayease.R
 import com.example.stayease.model.Listing
 import com.example.stayease.model.StayType
+import com.example.stayease.preferences.LocalAppStrings
 import com.example.stayease.ui.ExploreSortOption
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.AppDatePickerDialog
@@ -268,8 +269,9 @@ private fun SearchResultsContent(
                                     contentAlignment = Alignment.CenterStart,
                                 ) {
                                     if (cityQuery.isEmpty()) {
+                                        val strings = LocalAppStrings.current
                                         Text(
-                                            text = if (selectedCity != "All") selectedCity else "Search area or property...",
+                                            text = if (selectedCity != "All") selectedCity else strings.searchLocationOrProperty,
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = TextSecondary,
                                             maxLines = 1,

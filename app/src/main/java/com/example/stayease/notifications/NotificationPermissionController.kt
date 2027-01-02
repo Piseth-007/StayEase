@@ -44,6 +44,7 @@ import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.stayease.preferences.LocalAppStrings
 import com.example.stayease.ui.theme.AppSurface
 import com.example.stayease.ui.theme.BorderLight
 import com.example.stayease.ui.theme.ForestGreen
@@ -228,9 +229,13 @@ fun rememberNotificationPermissionController(
 fun NotificationsOffBanner(
     onTurnOnClick: () -> Unit,
     modifier: Modifier = Modifier,
-    title: String = "Notifications are off",
-    message: String = "Turn them on to receive booking confirmations and stay updates.",
+    title: String? = null,
+    message: String? = null,
 ) {
+    val strings = LocalAppStrings.current
+    val resolvedTitle = title ?: strings.notificationsOffTitle
+    val resolvedMessage = message ?: strings.notificationsOffHomeMessage
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(StayEaseSpacing.cardRadius),
@@ -251,7 +256,7 @@ fun NotificationsOffBanner(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.NotificationsOff,
-                    contentDescription = "Notifications off",
+                    contentDescription = resolvedTitle,
                     tint = WarmOrangeDeep,
                     modifier = Modifier.padding(8.dp),
                 )
@@ -262,13 +267,13 @@ fun NotificationsOffBanner(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = title,
+                    text = resolvedTitle,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = TextPrimary,
                 )
                 Text(
-                    text = message,
+                    text = resolvedMessage,
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                 )
@@ -284,7 +289,7 @@ fun NotificationsOffBanner(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             ) {
                 Text(
-                    text = "Turn on",
+                    text = strings.turnOn,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                 )

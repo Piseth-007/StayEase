@@ -1,6 +1,7 @@
 package com.example.stayease.notifications
 
 import android.util.Log
+import com.example.stayease.preferences.StayEaseAppPreferences
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
@@ -15,6 +16,11 @@ class StayEaseFirebaseMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
         Log.d(TAG, "FCM message received from: ${message.from}")
+
+        if (!StayEaseAppPreferences.isDealAlertsEnabled(applicationContext)) {
+            Log.d(TAG, "Suppressing push notification because Offers & New Rooms alerts are turned off.")
+            return
+        }
 
         val title = message.notification?.title
             ?: message.data["title"]

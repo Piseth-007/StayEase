@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import com.example.stayease.data.StayEaseRepositoryProvider
 import com.example.stayease.notifications.StayEaseFirebaseMessagingService
 import com.example.stayease.notifications.StayEaseNotificationHelper
+import com.example.stayease.preferences.StayEaseAppPreferences
 import com.example.stayease.ui.screens.StayEaseSplashScreen
 import com.example.stayease.ui.theme.StayEaseTheme
 
@@ -36,6 +37,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        StayEaseAppPreferences.initialize(applicationContext)
         StayEaseRepositoryProvider.initialize(applicationContext)
         StayEaseNotificationHelper.ensureChannels(applicationContext)
         StayEaseFirebaseMessagingService.fetchAndLogRegistrationToken()

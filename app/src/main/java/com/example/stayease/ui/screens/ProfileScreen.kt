@@ -1,5 +1,7 @@
 package com.example.stayease.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.AttachMoney
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.Notifications
@@ -35,6 +38,7 @@ import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +78,8 @@ import com.example.stayease.model.BookingStatus
 import com.example.stayease.model.User
 import com.example.stayease.model.UserRole
 import com.example.stayease.notifications.NotificationsOffBanner
+import com.example.stayease.preferences.LocalAppStrings
+import com.example.stayease.preferences.StayEaseAppPreferences
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.ui.components.StayEaseScreenHeader
 import com.example.stayease.ui.theme.AppBackground
@@ -172,10 +179,13 @@ private fun ProfileScreenContent(
     isNotificationPermissionGranted: Boolean = true,
     onRequestNotificationPermission: () -> Unit = {},
 ) {
+    val strings = LocalAppStrings.current
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
     var showEditProfileDialog by rememberSaveable { mutableStateOf(false) }
+    var isSavingProfile by remember { mutableStateOf(false) }
     var showCurrencyDialog by rememberSaveable { mutableStateOf(false) }
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
     var showHelpDialog by rememberSaveable { mutableStateOf(false) }
@@ -187,19 +197,19 @@ private fun ProfileScreenContent(
         containerColor = AppBackground,
         topBar = {
             StayEaseScreenHeader(
-                title = "Profile",
+                title = strings.profileTitle,
                 trailingAction = if (currentUser != null) {
                     {
                         TextButton(onClick = { showEditProfileDialog = true }) {
                             Icon(
                                 imageVector = Icons.Outlined.Edit,
-                                contentDescription = "Edit profile",
+                                contentDescription = strings.edit,
                                 tint = ForestGreen,
                                 modifier = Modifier.size(16.dp),
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Edit",
+                                text = strings.edit,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = ForestGreen,
                             )
@@ -245,10 +255,10 @@ private fun ProfileScreenContent(
             // 2. Account Section (Signed-In Only)
             if (currentUser != null) {
                 item {
-                    SettingsSection(label = "Account") {
+                    SettingsSection(label = strings.accountSection) {
                         SettingsNavRow(
                             icon = Icons.Outlined.PersonOutline,
-                            title = "Personal Information",
+                            title = strings.personalInformation,
                             subtitle = currentUser.city.ifBlank { "Phnom Penh, Cambodia" },
                             onClick = { showEditProfileDialog = true },
                         )
@@ -260,8 +270,8 @@ private fun ProfileScreenContent(
                             )
                             SettingsNavRow(
                                 icon = Icons.Outlined.AdminPanelSettings,
-                                title = "Admin Panel",
-                                subtitle = "Manage listings, rooms & bookings",
+                                title = strings.adminPanel,
+                                subtitle = strings.adminPanelSubtitle,
                                 onClick = onOpenAdminPanel,
                             )
                         }
@@ -275,13 +285,14 @@ private fun ProfileScreenContent(
                     if (!isNotificationPermissionGranted) {
                         NotificationsOffBanner(
                             onTurnOnClick = onRequestNotificationPermission,
-                            message = "Notifications are currently disabled on this device.",
+                            title = strings.notificationsOffTitle,
+                            message = strings.notificationsOffProfileMessage,
                         )
                     }
-                    SettingsSection(label = "Settings & Notifications") {
+                    SettingsSection(label = strings.settingsAndNotifications) {
                         SettingsNavRow(
                             icon = Icons.Outlined.AttachMoney,
-                            title = "Currency",
+                            title = strings.currencyLabel,
                             trailingValue = preferredCurrency,
                             onClick = { showCurrencyDialog = true },
                         )
@@ -291,7 +302,7 @@ private fun ProfileScreenContent(
                         )
                         SettingsNavRow(
                             icon = Icons.Outlined.Language,
-                            title = "Language",
+                            title = strings.languageLabel,
                             trailingValue = preferredLanguage,
                             onClick = { showLanguageDialog = true },
                         )
@@ -301,8 +312,8 @@ private fun ProfileScreenContent(
                         )
                         SettingsSwitchRow(
                             icon = Icons.Outlined.Notifications,
-                            title = "Booking Notifications",
-                            subtitle = if (!isNotificationPermissionGranted) "Off in system settings" else null,
+                            title = strings.bookingNotificationsLabel,
+                            subtitle = if (!isNotificationPermissionGranted) strings.offInSystemSettings else null,
                             checked = bookingNotificationsEnabled && isNotificationPermissionGranted,
                             onCheckedChange = { enabled ->
                                 if (enabled && !isNotificationPermissionGranted) {
@@ -319,8 +330,8 @@ private fun ProfileScreenContent(
                         )
                         SettingsSwitchRow(
                             icon = Icons.Outlined.LocalOffer,
-                            title = "Offers & New Rooms",
-                            subtitle = if (!isNotificationPermissionGranted) "Off in system settings" else null,
+                            title = strings.offersAndNewRoomsLabel,
+                            subtitle = if (!isNotificationPermissionGranted) strings.offInSystemSettings else null,
                             checked = dealAlertsEnabled && isNotificationPermissionGranted,
                             onCheckedChange = { enabled ->
                                 if (enabled && !isNotificationPermissionGranted) {
@@ -337,10 +348,10 @@ private fun ProfileScreenContent(
 
             // 4. Help & Support
             item {
-                SettingsSection(label = "Help & Support") {
+                SettingsSection(label = strings.helpAndSupportSection) {
                     SettingsNavRow(
                         icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                        title = "Help Center & Support",
+                        title = strings.helpCenterAndSupport,
                         onClick = { showHelpDialog = true },
                     )
                     HorizontalDivider(
@@ -349,7 +360,7 @@ private fun ProfileScreenContent(
                     )
                     SettingsNavRow(
                         icon = Icons.Outlined.Policy,
-                        title = "Cancellation & Privacy Policy",
+                        title = strings.cancellationAndPrivacy,
                         onClick = { showPolicyDialog = true },
                     )
                 }
@@ -382,7 +393,7 @@ private fun ProfileScreenContent(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Log Out",
+                                text = strings.logOut,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -404,13 +415,16 @@ private fun ProfileScreenContent(
     if (showEditProfileDialog && currentUser != null) {
         EditProfileDialog(
             user = currentUser,
-            onDismiss = { showEditProfileDialog = false },
+            isSaving = isSavingProfile,
+            onDismiss = { if (!isSavingProfile) showEditProfileDialog = false },
             onSave = { name, phone, city, bio ->
+                isSavingProfile = true
                 onUpdateUserProfile(name, phone, city, bio) { result ->
+                    isSavingProfile = false
                     result.onSuccess {
                         showEditProfileDialog = false
                         coroutineScope.launch {
-                            snackbarHostState.showSnackbar("Profile updated")
+                            snackbarHostState.showSnackbar(strings.profileUpdatedMessage)
                         }
                     }.onFailure { err ->
                         coroutineScope.launch {
@@ -424,15 +438,20 @@ private fun ProfileScreenContent(
 
     if (showCurrencyDialog) {
         SingleChoicePreferenceDialog(
-            title = "Currency",
-            options = listOf("USD ($)", "KHR (៛)"),
+            title = strings.currencyLabel,
+            subtitle = strings.currencyRateNote,
+            options = listOf(
+                StayEaseAppPreferences.CURRENCY_USD,
+                StayEaseAppPreferences.CURRENCY_KHR,
+            ),
             selectedOption = preferredCurrency,
+            closeLabel = strings.close,
             onDismiss = { showCurrencyDialog = false },
             onSelect = { chosen ->
                 onPreferredCurrencyChanged(chosen)
                 showCurrencyDialog = false
                 coroutineScope.launch {
-                    snackbarHostState.showSnackbar("Currency set to $chosen")
+                    snackbarHostState.showSnackbar("${strings.currencyUpdatedPrefix} $chosen")
                 }
             },
         )
@@ -440,15 +459,24 @@ private fun ProfileScreenContent(
 
     if (showLanguageDialog) {
         SingleChoicePreferenceDialog(
-            title = "Language",
-            options = listOf("English", "ភាសាខ្មែរ (Khmer)"),
+            title = strings.languageLabel,
+            options = listOf(
+                StayEaseAppPreferences.LANGUAGE_ENGLISH,
+                StayEaseAppPreferences.LANGUAGE_KHMER,
+            ),
             selectedOption = preferredLanguage,
+            closeLabel = strings.close,
             onDismiss = { showLanguageDialog = false },
             onSelect = { chosen ->
                 onPreferredLanguageChanged(chosen)
                 showLanguageDialog = false
+                val updatedPrefix = if (chosen == StayEaseAppPreferences.LANGUAGE_KHMER) {
+                    "បានប្តូរភាសាទៅ"
+                } else {
+                    "Language set to"
+                }
                 coroutineScope.launch {
-                    snackbarHostState.showSnackbar("Language set to $chosen")
+                    snackbarHostState.showSnackbar("$updatedPrefix $chosen")
                 }
             },
         )
@@ -461,7 +489,7 @@ private fun ProfileScreenContent(
             shape = RoundedCornerShape(20.dp),
             title = {
                 Text(
-                    text = "StayEase Support",
+                    text = strings.supportTitle,
                     style = MaterialTheme.typography.titleLarge,
                     color = TextPrimary,
                 )
@@ -469,29 +497,87 @@ private fun ProfileScreenContent(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Need help with a booking, check-in details, or your account? Reach our support team anytime.",
+                        text = strings.supportDescription,
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary,
                     )
                     Surface(
+                        onClick = {
+                            try {
+                                val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:+85523888999"))
+                                context.startActivity(dialIntent)
+                            } catch (_: Exception) {
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("Support hotline: +855 23 888 999")
+                                }
+                            }
+                        },
                         shape = RoundedCornerShape(12.dp),
                         color = AppSurfaceSubtle,
+                        border = BorderStroke(1.dp, BorderLight),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text(
-                                text = "Hotline: +855 23 900 888",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = ForestGreen,
+                            Icon(
+                                imageVector = Icons.Outlined.Phone,
+                                contentDescription = null,
+                                tint = ForestGreen,
+                                modifier = Modifier.size(18.dp),
                             )
                             Text(
-                                text = "Email: support@stayease.kh",
+                                text = strings.callSupport,
                                 style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
                                 color = TextPrimary,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = {
+                            try {
+                                val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
+                                    data = Uri.parse("mailto:support@stayease.kh")
+                                    putExtra(Intent.EXTRA_SUBJECT, "StayEase Support Request")
+                                }
+                                context.startActivity(emailIntent)
+                            } catch (_: Exception) {
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("Support email: support@stayease.kh")
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = AppSurfaceSubtle,
+                        border = BorderStroke(1.dp, BorderLight),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Email,
+                                contentDescription = null,
+                                tint = ForestGreen,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = strings.emailSupport,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = TextPrimary,
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
@@ -503,7 +589,7 @@ private fun ProfileScreenContent(
                     colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
                     shape = RoundedCornerShape(StayEaseSpacing.chipRadius),
                 ) {
-                    Text("Done", color = Color.White)
+                    Text(strings.done, color = Color.White)
                 }
             },
         )
@@ -516,16 +602,14 @@ private fun ProfileScreenContent(
             shape = RoundedCornerShape(20.dp),
             title = {
                 Text(
-                    text = "Cancellation & Privacy",
+                    text = strings.policyTitle,
                     style = MaterialTheme.typography.titleLarge,
                     color = TextPrimary,
                 )
             },
             text = {
                 Text(
-                    text = "• Free cancellation up to 24–48 hours before check-in on eligible rooms.\n\n" +
-                        "• Transparent USD pricing with no hidden platform fees.\n\n" +
-                        "• Your personal contact info is only shared with your host after booking.",
+                    text = strings.policyBody,
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary,
                 )
@@ -536,7 +620,7 @@ private fun ProfileScreenContent(
                     colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
                     shape = RoundedCornerShape(StayEaseSpacing.chipRadius),
                 ) {
-                    Text("Close", color = Color.White)
+                    Text(strings.close, color = Color.White)
                 }
             },
         )
@@ -549,21 +633,21 @@ private fun ProfileScreenContent(
             shape = RoundedCornerShape(20.dp),
             title = {
                 Text(
-                    text = "Log out?",
+                    text = strings.logOutConfirmTitle,
                     style = MaterialTheme.typography.titleLarge,
                     color = TextPrimary,
                 )
             },
             text = {
                 Text(
-                    text = "You can sign back in anytime to view your bookings and favorites.",
+                    text = strings.logOutConfirmBody,
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary,
                 )
             },
             dismissButton = {
                 TextButton(onClick = { showSignOutConfirmDialog = false }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text(strings.cancel, color = TextSecondary)
                 }
             },
             confirmButton = {
@@ -575,7 +659,7 @@ private fun ProfileScreenContent(
                     colors = ButtonDefaults.buttonColors(containerColor = StatusRejectedText),
                     shape = RoundedCornerShape(StayEaseSpacing.chipRadius),
                 ) {
-                    Text("Log Out", color = Color.White)
+                    Text(strings.logOut, color = Color.White)
                 }
             },
         )
@@ -592,6 +676,8 @@ private fun ProfileIdentityCard(
     onSavedClick: () -> Unit,
     onSignInClick: () -> Unit,
 ) {
+    val strings = LocalAppStrings.current
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(StayEaseSpacing.cardRadius),
@@ -688,6 +774,16 @@ private fun ProfileIdentityCard(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
+
+                        if (user.bio.isNotBlank()) {
+                            Text(
+                                text = user.bio,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
 
@@ -699,7 +795,7 @@ private fun ProfileIdentityCard(
                 ) {
                     ProfileStatCell(
                         value = activeTripsCount.toString(),
-                        label = "Bookings",
+                        label = strings.statBookings,
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(10.dp))
@@ -714,7 +810,7 @@ private fun ProfileIdentityCard(
                     )
                     ProfileStatCell(
                         value = savedStaysCount.toString(),
-                        label = "Favorites",
+                        label = strings.statFavorites,
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(10.dp))
@@ -729,9 +825,11 @@ private fun ProfileIdentityCard(
                     )
                     ProfileStatCell(
                         value = totalNights.toString(),
-                        label = "Nights",
+                        label = strings.statNights,
                         modifier = Modifier
                             .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onTripsClick)
                             .padding(vertical = 4.dp),
                     )
                 }
@@ -759,12 +857,12 @@ private fun ProfileIdentityCard(
                     }
                 }
                 Text(
-                    text = "Sign in to StayEase",
+                    text = strings.guestUser,
                     style = MaterialTheme.typography.titleMedium,
                     color = TextPrimary,
                 )
                 Text(
-                    text = "Manage your room bookings, sync favorites across devices, and save your contact details.",
+                    text = strings.guestSignInPrompt,
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                     textAlign = TextAlign.Center,
@@ -786,7 +884,7 @@ private fun ProfileIdentityCard(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Sign In or Register", style = MaterialTheme.typography.labelLarge)
+                    Text(strings.signInOrRegister, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -813,6 +911,8 @@ private fun ProfileStatCell(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -870,6 +970,8 @@ private fun SettingsNavRow(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
@@ -882,12 +984,15 @@ private fun SettingsNavRow(
             }
         }
         if (trailingValue != null) {
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = trailingValue,
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(4.dp))
         }
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -952,9 +1057,11 @@ private fun SettingsSwitchRow(
 @Composable
 private fun EditProfileDialog(
     user: User,
+    isSaving: Boolean,
     onDismiss: () -> Unit,
     onSave: (name: String, phone: String, city: String, bio: String) -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     var name by rememberSaveable(user.id) { mutableStateOf(user.name) }
     var phone by rememberSaveable(user.id) { mutableStateOf(user.phone) }
     var city by rememberSaveable(user.id) { mutableStateOf(user.city) }
@@ -974,7 +1081,7 @@ private fun EditProfileDialog(
         shape = RoundedCornerShape(20.dp),
         title = {
             Text(
-                text = "Edit Profile",
+                text = strings.editProfileTitle,
                 style = MaterialTheme.typography.titleLarge,
                 color = TextPrimary,
             )
@@ -987,7 +1094,8 @@ private fun EditProfileDialog(
                         name = it
                         nameError = null
                     },
-                    label = { Text("Full Name") },
+                    enabled = !isSaving,
+                    label = { Text(strings.fullNameLabel) },
                     isError = nameError != null,
                     supportingText = nameError?.let { msg -> { Text(msg) } },
                     singleLine = true,
@@ -998,7 +1106,8 @@ private fun EditProfileDialog(
                 OutlinedTextField(
                     value = phone,
                     onValueChange = { phone = it },
-                    label = { Text("Phone Number") },
+                    enabled = !isSaving,
+                    label = { Text(strings.phoneNumberLabel) },
                     placeholder = { Text("+855 12 345 678") },
                     singleLine = true,
                     shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
@@ -1008,7 +1117,8 @@ private fun EditProfileDialog(
                 OutlinedTextField(
                     value = city,
                     onValueChange = { city = it },
-                    label = { Text("City / District") },
+                    enabled = !isSaving,
+                    label = { Text(strings.cityDistrictLabel) },
                     placeholder = { Text("Phnom Penh, Cambodia") },
                     singleLine = true,
                     shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
@@ -1018,8 +1128,9 @@ private fun EditProfileDialog(
                 OutlinedTextField(
                     value = bio,
                     onValueChange = { bio = it },
-                    label = { Text("About") },
-                    placeholder = { Text("Short note for hosts") },
+                    enabled = !isSaving,
+                    label = { Text(strings.aboutLabel) },
+                    placeholder = { Text(strings.aboutPlaceholder) },
                     maxLines = 3,
                     shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
                     colors = fieldColors,
@@ -1028,23 +1139,32 @@ private fun EditProfileDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextSecondary)
+            TextButton(onClick = onDismiss, enabled = !isSaving) {
+                Text(strings.cancel, color = TextSecondary)
             }
         },
         confirmButton = {
             Button(
                 onClick = {
                     if (name.trim().isBlank()) {
-                        nameError = "Please enter your name"
+                        nameError = strings.enterNameError
                     } else {
-                        onSave(name, phone, city, bio)
+                        onSave(name.trim(), phone.trim(), city.trim(), bio.trim())
                     }
                 },
+                enabled = !isSaving,
                 colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
                 shape = RoundedCornerShape(StayEaseSpacing.chipRadius),
             ) {
-                Text("Save", color = Color.White)
+                if (isSaving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = Color.White,
+                    )
+                } else {
+                    Text(strings.save, color = Color.White)
+                }
             }
         },
     )
@@ -1055,19 +1175,30 @@ private fun SingleChoicePreferenceDialog(
     title: String,
     options: List<String>,
     selectedOption: String,
+    closeLabel: String,
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit,
+    subtitle: String? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = AppSurface,
         shape = RoundedCornerShape(20.dp),
         title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                }
+            }
         },
         text = {
             Column {
@@ -1098,7 +1229,7 @@ private fun SingleChoicePreferenceDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = ForestGreen)
+                Text(closeLabel, color = ForestGreen)
             }
         },
     )
@@ -1122,8 +1253,8 @@ private fun ProfileSignedInAdminPreview() {
             activeTripsCount = 3,
             savedStaysCount = 4,
             totalNightsBooked = 9,
-            preferredCurrency = "USD ($)",
-            preferredLanguage = "English",
+            preferredCurrency = StayEaseAppPreferences.CURRENCY_USD,
+            preferredLanguage = StayEaseAppPreferences.LANGUAGE_ENGLISH,
             bookingNotificationsEnabled = true,
             dealAlertsEnabled = true,
             onPreferredCurrencyChanged = {},
@@ -1147,8 +1278,8 @@ private fun ProfileGuestPreview() {
             activeTripsCount = 0,
             savedStaysCount = 0,
             totalNightsBooked = 0,
-            preferredCurrency = "USD ($)",
-            preferredLanguage = "English",
+            preferredCurrency = StayEaseAppPreferences.CURRENCY_USD,
+            preferredLanguage = StayEaseAppPreferences.LANGUAGE_ENGLISH,
             bookingNotificationsEnabled = true,
             dealAlertsEnabled = true,
             onPreferredCurrencyChanged = {},

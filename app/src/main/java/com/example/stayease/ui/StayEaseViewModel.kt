@@ -12,6 +12,7 @@ import com.example.stayease.model.SearchFilters
 import com.example.stayease.model.StayType
 import com.example.stayease.model.User
 import com.example.stayease.model.UserRole
+import com.example.stayease.preferences.StayEaseAppPreferences
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -86,17 +87,10 @@ class StayEaseViewModel(
     private val _sortOption = MutableStateFlow(ExploreSortOption.RECOMMENDED)
     val sortOption: StateFlow<ExploreSortOption> = _sortOption.asStateFlow()
 
-    private val _preferredCurrency = MutableStateFlow("USD ($)")
-    val preferredCurrency: StateFlow<String> = _preferredCurrency.asStateFlow()
-
-    private val _preferredLanguage = MutableStateFlow("English")
-    val preferredLanguage: StateFlow<String> = _preferredLanguage.asStateFlow()
-
-    private val _bookingNotificationsEnabled = MutableStateFlow(true)
-    val bookingNotificationsEnabled: StateFlow<Boolean> = _bookingNotificationsEnabled.asStateFlow()
-
-    private val _dealAlertsEnabled = MutableStateFlow(true)
-    val dealAlertsEnabled: StateFlow<Boolean> = _dealAlertsEnabled.asStateFlow()
+    val preferredCurrency: StateFlow<String> = StayEaseAppPreferences.preferredCurrency
+    val preferredLanguage: StateFlow<String> = StayEaseAppPreferences.preferredLanguage
+    val bookingNotificationsEnabled: StateFlow<Boolean> = StayEaseAppPreferences.bookingNotificationsEnabled
+    val dealAlertsEnabled: StateFlow<Boolean> = StayEaseAppPreferences.dealAlertsEnabled
 
     val savedListings: StateFlow<List<Listing>> = combine(
         repository.listings,
@@ -435,19 +429,19 @@ class StayEaseViewModel(
     }
 
     fun onPreferredCurrencyChanged(currency: String) {
-        _preferredCurrency.value = currency
+        StayEaseAppPreferences.setPreferredCurrency(currency)
     }
 
     fun onPreferredLanguageChanged(language: String) {
-        _preferredLanguage.value = language
+        StayEaseAppPreferences.setPreferredLanguage(language)
     }
 
     fun onBookingNotificationsToggled(enabled: Boolean) {
-        _bookingNotificationsEnabled.value = enabled
+        StayEaseAppPreferences.setBookingNotificationsEnabled(enabled)
     }
 
     fun onDealAlertsToggled(enabled: Boolean) {
-        _dealAlertsEnabled.value = enabled
+        StayEaseAppPreferences.setDealAlertsEnabled(enabled)
     }
 
     fun signOut() {

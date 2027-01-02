@@ -6,6 +6,8 @@ import android.net.Uri
 import android.util.Log
 import com.example.stayease.model.Booking
 import com.example.stayease.model.Listing
+import com.example.stayease.preferences.AppCurrency
+import com.example.stayease.preferences.StayEaseAppPreferences
 import java.io.File
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -23,9 +25,10 @@ object StayEaseDeviceActions {
      * Shares a booking summary via an implicit ACTION_SEND text/plain intent with a chooser.
      */
     fun shareBooking(context: Context, booking: Booking) {
+        val currency = AppCurrency.fromOption(StayEaseAppPreferences.preferredCurrency.value)
         val roomPart = booking.roomName.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
         val datePart = "${booking.checkInDate.format(shareDateFormatter)} – ${booking.checkOutDate.format(shareDateFormatter)}"
-        val shareText = "$${booking.totalPriceUsd} USD, ${booking.listingTitle}$roomPart, $datePart, Ref ${booking.referenceCode} (${booking.listingCity})"
+        val shareText = "${currency.formatTotal(booking.totalPriceUsd)}, ${booking.listingTitle}$roomPart, $datePart, Ref ${booking.referenceCode} (${booking.listingCity})"
 
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
@@ -40,9 +43,10 @@ object StayEaseDeviceActions {
      * Shares a rental property summary via an implicit ACTION_SEND text/plain intent with a chooser.
      */
     fun shareListing(context: Context, listing: Listing) {
+        val currency = AppCurrency.fromOption(StayEaseAppPreferences.preferredCurrency.value)
         val shareText = buildString {
             append("${listing.title} · ${listing.city}")
-            append(" · $${listing.pricePerNightUsd}/night")
+            append(" · ${currency.formatNightly(listing.pricePerNightUsd)}/night")
             if (listing.address.isNotBlank()) {
                 append(" · ${listing.address}")
             }
