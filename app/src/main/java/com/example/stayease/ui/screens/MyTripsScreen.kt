@@ -98,10 +98,12 @@ fun MyTripsScreen(
 
     MyTripsContent(
         bookings = bookings,
-        onCancelBooking = { booking ->
-            viewModel.cancelBooking(booking.id)
-            if (bookingNotificationsEnabled) {
-                StayEaseNotificationHelper.showBookingCancelledNotification(context, booking)
+        onCancelBooking = { booking, onResult ->
+            viewModel.cancelBooking(booking.id) { result ->
+                if (result.isSuccess && bookingNotificationsEnabled) {
+                    StayEaseNotificationHelper.showBookingCancelledNotification(context, booking)
+                }
+                onResult(result)
             }
         },
         onExploreClick = onExploreClick,
@@ -113,7 +115,7 @@ fun MyTripsScreen(
 @Composable
 private fun MyTripsContent(
     bookings: List<Booking>,
-    onCancelBooking: (Booking) -> Unit,
+    onCancelBooking: (Booking, onResult: (Result<Unit>) -> Unit) -> Unit,
     onExploreClick: () -> Unit,
     onListingClick: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -201,8 +203,18 @@ private fun MyTripsContent(
             confirmButton = {
                 Button(
                     onClick = {
-                        onCancelBooking(booking)
                         bookingToCancel = null
+                        onCancelBooking(booking) { result ->
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar(
+                                    if (result.isSuccess) {
+                                        "Booking ${booking.referenceCode} cancelled."
+                                    } else {
+                                        "Could not cancel your booking. Check your connection and try again."
+                                    },
+                                )
+                            }
+                        }
                     },
                     shape = RoundedCornerShape(StayEaseSpacing.chipRadius),
                     colors = ButtonDefaults.buttonColors(
@@ -538,7 +550,7 @@ private fun MyTripsPopulatedPreview() {
     StayEaseTheme {
         MyTripsContent(
             bookings = sampleBookings,
-            onCancelBooking = {},
+            onCancelBooking = { _, _ -> },
             onExploreClick = {},
             onListingClick = {},
         )
@@ -551,7 +563,7 @@ private fun MyTripsEmptyPreview() {
     StayEaseTheme {
         MyTripsContent(
             bookings = emptyList(),
-            onCancelBooking = {},
+            onCancelBooking = { _, _ -> },
             onExploreClick = {},
             onListingClick = {},
         )

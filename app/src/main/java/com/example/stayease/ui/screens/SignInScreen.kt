@@ -103,8 +103,9 @@ fun SignInScreen(
     onContinueAsGuest: () -> Unit = {},
 ) {
     var authError by rememberSaveable { mutableStateOf<String?>(null) }
-    var isLoading by rememberSaveable { mutableStateOf(false) }
-    var isGoogleLoading by rememberSaveable { mutableStateOf(false) }
+    // Not saveable: the request is cancelled on rotation, and a restored "true" would lock the form.
+    var isLoading by remember { mutableStateOf(false) }
+    var isGoogleLoading by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 

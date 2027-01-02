@@ -177,6 +177,7 @@ fun AdminPanelScreen(
     var editingListing by remember { mutableStateOf<Listing?>(null) }
     var showListingDialog by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
+    var isSavingListing by remember { mutableStateOf(false) }
     var listingToDelete by remember { mutableStateOf<Listing?>(null) }
     var bookingToCancel by remember { mutableStateOf<Booking?>(null) }
 
@@ -523,10 +524,17 @@ fun AdminPanelScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        viewModel.cancelBooking(booking.id)
                         bookingToCancel = null
-                        coroutineScope.launch {
-                            snackbarHostState.showSnackbar("Booking ${booking.referenceCode} cancelled.")
+                        viewModel.cancelBooking(booking.id) { result ->
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar(
+                                    if (result.isSuccess) {
+                                        "Booking ${booking.referenceCode} cancelled."
+                                    } else {
+                                        "Could not cancel booking ${booking.referenceCode}. Please try again."
+                                    },
+                                )
+                            }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = CancelledRed),
@@ -604,15 +612,20 @@ fun AdminPanelScreen(
         ListingEditorDialog(
             initial = editingListing,
             defaultHostName = currentUser?.name?.takeIf { it.isNotBlank() } ?: "StayEase Host",
+            isSaving = isSavingListing,
             externalError = saveError,
             onClearExternalError = { saveError = null },
             onDismiss = {
-                saveError = null
-                showListingDialog = false
+                if (!isSavingListing) {
+                    saveError = null
+                    showListingDialog = false
+                }
             },
             onSave = { updated ->
                 saveError = null
+                isSavingListing = true
                 viewModel.saveListing(updated) { result ->
+                    isSavingListing = false
                     if (result.isSuccess) {
                         showListingDialog = false
                         coroutineScope.launch {
@@ -1704,6 +1717,7 @@ private val PresetCancellationPolicies = listOf(
 private fun ListingEditorDialog(
     initial: Listing?,
     defaultHostName: String = "StayEase Host",
+    isSaving: Boolean = false,
     externalError: String? = null,
     onClearExternalError: () -> Unit = {},
     onDismiss: () -> Unit,
@@ -1719,6 +1733,7 @@ private fun ListingEditorDialog(
         ListingEditorContent(
             initial = initial,
             defaultHostName = defaultHostName,
+            isSaving = isSaving,
             externalError = externalError,
             onClearExternalError = onClearExternalError,
             onDismiss = onDismiss,
@@ -1732,6 +1747,7 @@ private fun ListingEditorDialog(
 private fun ListingEditorContent(
     initial: Listing?,
     defaultHostName: String = "StayEase Host",
+    isSaving: Boolean = false,
     externalError: String? = null,
     onClearExternalError: () -> Unit = {},
     onDismiss: () -> Unit,
@@ -1979,6 +1995,7 @@ private fun ListingEditorContent(
 
                         Button(
                             onClick = { submitListing() },
+                            enabled = !isSaving,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = StayCoral,
                                 contentColor = Color.White,
@@ -1988,7 +2005,11 @@ private fun ListingEditorContent(
                             modifier = Modifier.padding(end = 8.dp),
                         ) {
                             Text(
-                                text = if (initial == null) "Publish" else "Save",
+                                text = when {
+                                    isSaving -> "Saving…"
+                                    initial == null -> "Publish"
+                                    else -> "Save"
+                                },
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                             )

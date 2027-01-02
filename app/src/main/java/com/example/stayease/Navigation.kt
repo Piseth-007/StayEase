@@ -90,12 +90,18 @@ fun StayEaseNavigation(
         }
     }
 
+    /** Leaves a finished booking first, so Back never returns to it. */
+    fun openMyTrips() {
+        if (backStack.lastOrNull() is BookingConfirmKey) switchTab(SearchHomeKey)
+        switchTab(MyTripsKey)
+    }
+
     val currentKey = backStack.lastOrNull()
 
     LaunchedEffect(pendingNotificationDestination) {
         when (pendingNotificationDestination) {
             StayEaseNotificationHelper.DEST_BOOKINGS -> {
-                switchTab(MyTripsKey)
+                openMyTrips()
                 onNotificationDestinationHandled()
             }
             StayEaseNotificationHelper.DEST_HOME -> {
@@ -127,19 +133,21 @@ fun StayEaseNavigation(
                 rememberViewModelStoreNavEntryDecorator(),
             ),
             entryProvider = entryProvider {
-                entry<SignInKey> {
+                entry<SignInKey> { key ->
                     SignInScreen(
                         repository = viewModel.repository,
                         onSignedIn = { user ->
-                            val destination = if (user.role == UserRole.ADMIN) {
-                                AdminPanelKey
-                            } else {
-                                SearchHomeKey
+                            when {
+                                key.continueTo != null -> {
+                                    popBack()
+                                    backStack.add(key.continueTo)
+                                }
+                                user.role == UserRole.ADMIN -> replaceRoot(AdminPanelKey)
+                                else -> replaceRoot(SearchHomeKey)
                             }
-                            replaceRoot(destination)
                         },
                         onContinueAsGuest = {
-                            replaceRoot(SearchHomeKey)
+                            if (key.continueTo != null) popBack() else replaceRoot(SearchHomeKey)
                         },
                     )
                 }
@@ -225,22 +233,26 @@ fun StayEaseNavigation(
                             onIncrementGuests = viewModel::incrementGuests,
                             onDecrementGuests = viewModel::decrementGuests,
                             onBackClick = { popBack() },
-                            onAddReview = { stars, comment ->
+                            onAddReview = { stars, comment, onResult ->
                                 viewModel.addReview(
                                     listingId = listing.id,
                                     rating = stars.toDouble(),
                                     comment = comment,
+                                    onResult = onResult,
                                 )
                             },
-                            onSelectRoom = { room ->
+                            onSelectRoom = { room, hostQuestion ->
+                                val guestInfo = GuestInfoKey(
+                                    listingId = listing.id,
+                                    roomId = room.id,
+                                    checkInIso = checkIn.toString(),
+                                    checkOutIso = checkOut.toString(),
+                                    guests = guests,
+                                    hostQuestion = hostQuestion,
+                                )
+                                // Bookings need an account, so ask before the form rather than after it.
                                 backStack.add(
-                                    GuestInfoKey(
-                                        listingId = listing.id,
-                                        roomId = room.id,
-                                        checkInIso = checkIn.toString(),
-                                        checkOutIso = checkOut.toString(),
-                                        guests = guests,
-                                    )
+                                    if (currentUser == null) SignInKey(continueTo = guestInfo) else guestInfo
                                 )
                             },
                         )
@@ -266,6 +278,7 @@ fun StayEaseNavigation(
                             checkOut = LocalDate.parse(key.checkOutIso),
                             guests = key.guests,
                             currentUser = currentUser,
+                            initialSpecialRequests = key.hostQuestion,
                             onBackClick = { popBack() },
                             onContinue = { details ->
                                 val combinedRequests = buildString {
@@ -323,9 +336,7 @@ fun StayEaseNavigation(
                         onDone = {
                             switchTab(SearchHomeKey)
                         },
-                        onViewTrips = {
-                            switchTab(MyTripsKey)
-                        },
+                        onViewTrips = { openMyTrips() },
                     )
                 }
 
@@ -344,10 +355,10 @@ fun StayEaseNavigation(
                         viewModel = viewModel,
                         onBackClick = { switchTab(SearchHomeKey) },
                         onOpenAdminPanel = { replaceRoot(AdminPanelKey) },
-                        onSignInClick = { replaceRoot(SignInKey) },
+                        onSignInClick = { backStack.add(SignInKey()) },
                         onSignOutClick = {
                             viewModel.signOut()
-                            replaceRoot(SignInKey)
+                            replaceRoot(SignInKey())
                         },
                         onMyTripsClick = { switchTab(MyTripsKey) },
                         onSavedStaysClick = { switchTab(SavedStaysKey) },
@@ -369,12 +380,12 @@ fun StayEaseNavigation(
                             },
                             onSignOut = {
                                 viewModel.signOut()
-                                replaceRoot(SignInKey)
+                                replaceRoot(SignInKey())
                             },
                         )
                     } else {
                         LaunchedEffect(currentUser) {
-                            replaceRoot(SignInKey)
+                            replaceRoot(SignInKey())
                         }
                     }
                 }

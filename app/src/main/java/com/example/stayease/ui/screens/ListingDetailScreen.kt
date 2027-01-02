@@ -141,8 +141,8 @@ fun ListingDetailScreen(
     onIncrementGuests: () -> Unit = {},
     onDecrementGuests: () -> Unit = {},
     onBackClick: () -> Unit = {},
-    onAddReview: ((stars: Int, comment: String) -> Unit)? = null,
-    onSelectRoom: (RoomOption) -> Unit = {},
+    onAddReview: (stars: Int, comment: String, onResult: (Result<Review>) -> Unit) -> Unit = { _, _, _ -> },
+    onSelectRoom: (room: RoomOption, hostQuestion: String) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val currency = LocalAppCurrency.current
@@ -150,16 +150,16 @@ fun ListingDetailScreen(
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var userAddedReviews by remember(listing.id) { mutableStateOf<List<Review>>(emptyList()) }
+    var hostQuestion by rememberSaveable(listing.id) { mutableStateOf("") }
     var showWriteReviewDialog by rememberSaveable { mutableStateOf(false) }
     var showContactHostDialog by rememberSaveable { mutableStateOf(false) }
     var showCheckInPicker by remember { mutableStateOf(false) }
     var showCheckOutPicker by remember { mutableStateOf(false) }
 
     val rooms = remember(listing) { listing.effectiveRooms }
-    val availableRooms = remember(rooms, listing.isAvailable, bookedRoomIds) {
+    val availableRooms = remember(rooms, listing.isAvailable, bookedRoomIds, guestsCount) {
         if (!listing.isAvailable) emptyList()
-        else rooms.filter { it.isAvailable && it.id !in bookedRoomIds }
+        else rooms.filter { it.isAvailable && it.id !in bookedRoomIds && it.maxGuests >= guestsCount }
     }
     var selectedRoomId by remember(listing.id, bookedRoomIds) {
         mutableStateOf(availableRooms.firstOrNull()?.id)
@@ -167,9 +167,8 @@ fun ListingDetailScreen(
     val selectedRoom = availableRooms.firstOrNull { it.id == selectedRoomId }
         ?: availableRooms.firstOrNull()
 
-    val allReviews = userAddedReviews + listing.reviews
-    val averageRating = if (allReviews.isNotEmpty()) {
-        allReviews.map { it.rating }.average()
+    val averageRating = if (listing.reviews.isNotEmpty()) {
+        listing.reviews.map { it.rating }.average()
     } else {
         listing.rating
     }
@@ -229,7 +228,7 @@ fun ListingDetailScreen(
                         Spacer(modifier = Modifier.width(12.dp))
 
                         Button(
-                            onClick = { selectedRoom?.let(onSelectRoom) },
+                            onClick = { selectedRoom?.let { onSelectRoom(it, hostQuestion) } },
                             enabled = selectedRoom != null,
                             shape = RoundedCornerShape(StayEaseSpacing.inputRadius),
                             colors = ButtonDefaults.buttonColors(
@@ -444,9 +443,9 @@ fun ListingDetailScreen(
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary,
                             )
-                            if (allReviews.isNotEmpty()) {
+                            if (listing.reviews.isNotEmpty()) {
                                 Text(
-                                    text = "(${allReviews.size})",
+                                    text = "(${listing.reviews.size})",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary,
                                 )
@@ -487,10 +486,12 @@ fun ListingDetailScreen(
                             color = if (availableRooms.isNotEmpty()) StatusConfirmedBg else StatusCancelledBg,
                         ) {
                             Text(
-                                text = if (availableRooms.isNotEmpty()) {
-                                    "${availableRooms.size} of ${rooms.size} room types available"
-                                } else {
-                                    "Currently unavailable for these dates"
+                                text = when {
+                                    availableRooms.isNotEmpty() ->
+                                        "${availableRooms.size} of ${rooms.size} room types available"
+                                    rooms.none { it.maxGuests >= guestsCount } ->
+                                        "No room fits $guestsCount guests"
+                                    else -> "Currently unavailable for these dates"
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (availableRooms.isNotEmpty()) StatusConfirmedText else StatusCancelledText,
@@ -540,14 +541,10 @@ fun ListingDetailScreen(
                     bookedRoomIds = bookedRoomIds,
                     guestsCount = guestsCount,
                     selectedRoomId = selectedRoom?.id,
-                    onHighlightRoom = { room ->
-                        if (listing.isAvailable && room.isAvailable && room.id !in bookedRoomIds) {
-                            selectedRoomId = room.id
-                        }
-                    },
+                    onHighlightRoom = { room -> selectedRoomId = room.id },
                     onChooseRoom = { room ->
                         selectedRoomId = room.id
-                        onSelectRoom(room)
+                        onSelectRoom(room, hostQuestion)
                     },
                 )
 
@@ -630,7 +627,7 @@ fun ListingDetailScreen(
                 ListingReviewsSection(
                     formattedRating = formattedRating,
                     averageRating = averageRating,
-                    reviews = allReviews,
+                    reviews = listing.reviews,
                     onWriteReviewClick = { showWriteReviewDialog = true },
                 )
 
@@ -661,10 +658,11 @@ fun ListingDetailScreen(
             hostName = listing.hostName,
             propertyTitle = listing.title,
             onDismiss = { showContactHostDialog = false },
-            onSendInquiry = { _ ->
+            onSendInquiry = { question ->
+                hostQuestion = question
                 showContactHostDialog = false
                 coroutineScope.launch {
-                    snackbarHostState.showSnackbar("Inquiry noted for ${listing.hostName}. You can also include notes during booking.")
+                    snackbarHostState.showSnackbar("Question saved. ${listing.hostName} will see it with your booking.")
                 }
             },
         )
@@ -675,20 +673,17 @@ fun ListingDetailScreen(
             listingTitle = listing.title,
             onDismiss = { showWriteReviewDialog = false },
             onSubmit = { stars, comment ->
-                if (onAddReview != null) {
-                    onAddReview(stars, comment)
-                } else {
-                    val newReview = Review(
-                        id = "rev-local-${System.currentTimeMillis()}",
-                        authorName = "You",
-                        rating = stars.toDouble(),
-                        comment = comment.trim(),
-                        dateLabel = "Just now",
-                        verifiedStay = true,
-                    )
-                    userAddedReviews = listOf(newReview) + userAddedReviews
-                }
                 showWriteReviewDialog = false
+                onAddReview(stars, comment) { result ->
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar(
+                            result.fold(
+                                onSuccess = { "Thanks! Your review is posted." },
+                                onFailure = { it.message ?: "Could not post your review. Please try again." },
+                            ),
+                        )
+                    }
+                }
             },
         )
     }
@@ -800,7 +795,7 @@ private fun ContactLandlordDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Ask a question about $propertyTitle (check-in times, room setup, or longer stays).",
+                    text = "Your question about $propertyTitle is added to your booking notes, so the host sees it when you book.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary,
                 )
@@ -836,7 +831,7 @@ private fun ContactLandlordDialog(
                     contentColor = Color.White,
                 ),
             ) {
-                Text("Send", style = MaterialTheme.typography.labelLarge)
+                Text("Add to booking", style = MaterialTheme.typography.labelLarge)
             }
         },
         dismissButton = {
@@ -1494,12 +1489,14 @@ private fun AvailableRoomsSection(
 
         rooms.forEach { room ->
             val isBookedForDates = room.id in bookedRoomIds
-            val isBookable = propertyAvailable && room.isAvailable && !isBookedForDates
+            val isTooSmall = room.maxGuests < guestsCount
+            val isBookable = propertyAvailable && room.isAvailable && !isBookedForDates && !isTooSmall
             val isSelected = room.id == selectedRoomId && isBookable
             val unavailableLabel = when {
                 !propertyAvailable -> "Unavailable"
                 isBookedForDates -> "Booked"
-                else -> "Occupied"
+                !room.isAvailable -> "Occupied"
+                else -> "Too small"
             }
 
             Surface(
@@ -1581,13 +1578,13 @@ private fun AvailableRoomsSection(
                                 )
                             }
                             Text(
-                                text = if (room.maxGuests < guestsCount) {
+                                text = if (isTooSmall) {
                                     "Fits up to ${room.maxGuests} guests"
                                 } else {
                                     "Up to ${room.maxGuests} guests"
                                 },
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (room.maxGuests < guestsCount) WarmOrangeDeep else TextSecondary,
+                                color = if (isTooSmall) WarmOrangeDeep else TextSecondary,
                             )
                         }
                     }

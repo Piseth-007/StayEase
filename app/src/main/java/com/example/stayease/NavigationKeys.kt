@@ -3,8 +3,11 @@ package com.example.stayease
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
+/** [continueTo] is the booking step to resume after signing in, if the guest was mid-booking. */
 @Serializable
-data object SignInKey : NavKey
+data class SignInKey(
+    val continueTo: GuestInfoKey? = null,
+) : NavKey
 
 @Serializable
 data object SearchHomeKey : NavKey
@@ -26,6 +29,7 @@ data class GuestInfoKey(
     val checkInIso: String,
     val checkOutIso: String,
     val guests: Int,
+    val hostQuestion: String = "",
 ) : NavKey
 
 @Serializable
