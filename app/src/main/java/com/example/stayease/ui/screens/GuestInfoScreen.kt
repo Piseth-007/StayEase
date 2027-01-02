@@ -103,6 +103,22 @@ private val ArrivalWindows = listOf(
     "After 20:00",
 )
 
+// Same pattern and limits as isValidBooking() in firestore.rules, so bad input is caught here
+// instead of being rejected at Confirm.
+private val GuestEmailPattern = Regex("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")
+
+/** Returns the message to show, or null when the (trimmed) details can be booked. */
+internal fun guestDetailsError(details: GuestBookingDetails): String? = when {
+    details.fullName.length < 2 -> "Please enter your full name."
+    details.fullName.length > 100 -> "Please use a name of up to 100 characters."
+    details.email.length > 254 || !GuestEmailPattern.matches(details.email) -> "Please enter a valid email address."
+    details.phone.length !in 7..30 -> "Please enter a valid phone number."
+    details.nationality.length > 60 -> "Please shorten the country or region."
+    // The rules allow 1000, and the arrival time and nationality are added to the notes.
+    details.specialRequests.length > 900 -> "Please keep your notes to 900 characters or fewer."
+    else -> null
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GuestInfoScreen(
@@ -115,6 +131,7 @@ fun GuestInfoScreen(
     onBackClick: () -> Unit,
     onContinue: (GuestBookingDetails) -> Unit,
     modifier: Modifier = Modifier,
+    initialSpecialRequests: String = "",
 ) {
     var fullName by rememberSaveable(currentUser?.id) {
         mutableStateOf(currentUser?.name.orEmpty())
@@ -127,7 +144,7 @@ fun GuestInfoScreen(
     }
     var nationality by rememberSaveable { mutableStateOf("Cambodia") }
     var selectedArrival by rememberSaveable { mutableStateOf(ArrivalWindows.first()) }
-    var specialRequests by rememberSaveable { mutableStateOf("") }
+    var specialRequests by rememberSaveable { mutableStateOf(initialSpecialRequests) }
     var validationError by remember { mutableStateOf<String?>(null) }
 
     val nights = calculateNights(checkIn, checkOut)
@@ -147,29 +164,16 @@ fun GuestInfoScreen(
     )
 
     fun submit() {
-        val cleanName = fullName.trim()
-        val cleanEmail = email.trim()
-        val cleanPhone = phone.trim()
-        when {
-            cleanName.length < 2 -> validationError = "Please enter your full name."
-            cleanEmail.isBlank() || !cleanEmail.contains("@") || !cleanEmail.contains(".") -> {
-                validationError = "Please enter a valid email address."
-            }
-            cleanPhone.length < 7 -> validationError = "Please enter a valid phone number."
-            else -> {
-                validationError = null
-                onContinue(
-                    GuestBookingDetails(
-                        fullName = cleanName,
-                        email = cleanEmail,
-                        phone = cleanPhone,
-                        nationality = nationality.trim(),
-                        arrivalWindow = selectedArrival,
-                        specialRequests = specialRequests.trim(),
-                    )
-                )
-            }
-        }
+        val details = GuestBookingDetails(
+            fullName = fullName.trim(),
+            email = email.trim(),
+            phone = phone.trim(),
+            nationality = nationality.trim(),
+            arrivalWindow = selectedArrival,
+            specialRequests = specialRequests.trim(),
+        )
+        validationError = guestDetailsError(details)
+        if (validationError == null) onContinue(details)
     }
 
     Scaffold(
@@ -462,7 +466,10 @@ fun GuestInfoScreen(
 
                 OutlinedTextField(
                     value = nationality,
-                    onValueChange = { nationality = it },
+                    onValueChange = {
+                        nationality = it
+                        validationError = null
+                    },
                     label = { Text("Country / Region") },
                     leadingIcon = {
                         Icon(
@@ -507,7 +514,10 @@ fun GuestInfoScreen(
 
                 OutlinedTextField(
                     value = specialRequests,
-                    onValueChange = { specialRequests = it },
+                    onValueChange = {
+                        specialRequests = it
+                        validationError = null
+                    },
                     label = { Text("Notes for host (optional)") },
                     placeholder = { Text("e.g. Quiet room, late check-in...") },
                     minLines = 2,

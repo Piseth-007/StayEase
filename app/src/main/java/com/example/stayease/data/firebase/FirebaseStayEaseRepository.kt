@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.Log
 import com.example.stayease.data.MockStayEaseRepository
 import com.example.stayease.data.StayEaseRepository
+import com.example.stayease.data.isRoomAvailable
+import com.example.stayease.data.searchAvailableListings
 import com.example.stayease.data.cloudinary.CloudinaryConfig
 import com.example.stayease.data.cloudinary.CloudinaryImageUploader
 import com.example.stayease.data.firebase.FirebaseCollections.BookedSlotFields
@@ -35,6 +37,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import java.io.Closeable
 import java.time.LocalDate
@@ -155,17 +158,12 @@ class FirebaseStayEaseRepository(
                 }
             } else {
                 // Create default user document if missing (e.g. first login from Console / OAuth)
-                val fallbackUser = User(
-                    id = firebaseUser.uid,
-                    name = firebaseUser.displayName?.takeIf { it.isNotBlank() }
-                        ?: firebaseUser.email?.substringBefore("@")
-                            ?.replaceFirstChar { it.uppercase() }
-                        ?: "Traveller",
-                    email = firebaseUser.email.orEmpty(),
-                    role = if (shouldBeAdmin) UserRole.ADMIN else UserRole.TRAVELLER,
-                )
+                val fallbackUser = firebaseUser.toNewUser(isAdmin = shouldBeAdmin)
                 _currentUser.value = fallbackUser
                 attachBookingsListener(fallbackUser)
+                // "Missing" from the offline cache doesn't mean missing on the server. Writing
+                // defaults here would wipe the real profile once the device reconnects.
+                if (snapshot == null || snapshot.metadata.isFromCache) return@addSnapshotListener
                 scope.launch {
                     runCatching {
                         userRef.set(fallbackUser.toFirestoreMap(), SetOptions.merge()).await()
@@ -265,19 +263,6 @@ class FirebaseStayEaseRepository(
         }
     }
 
-    override suspend fun signInDemo(role: UserRole): User {
-        val (email, password) = if (role == UserRole.ADMIN) {
-            DEMO_ADMIN_EMAIL to DEMO_ADMIN_PASSWORD
-        } else {
-            DEMO_TRAVELLER_EMAIL to DEMO_TRAVELLER_PASSWORD
-        }
-        return signIn(email, password).getOrElse {
-            throw IllegalStateException(
-                "Demo Firebase account ($email) is not provisioned yet. Sign in with a Firebase Auth account."
-            )
-        }
-    }
-
     override suspend fun sendPasswordResetEmail(email: String): Result<Unit> {
         val cleanEmail = email.trim()
         if (cleanEmail.isBlank() || !cleanEmail.contains("@")) {
@@ -309,7 +294,16 @@ class FirebaseStayEaseRepository(
             )
             firestore.collection(FirebaseCollections.USERS)
                 .document(current.id)
-                .set(updated.toFirestoreMap(_savedListingIds.value), SetOptions.merge())
+                .set(
+                    mapOf(
+                        UserFields.NAME to updated.name,
+                        UserFields.PHONE to updated.phone,
+                        UserFields.CITY to updated.city,
+                        UserFields.BIO to updated.bio,
+                        UserFields.UPDATED_AT to FieldValue.serverTimestamp(),
+                    ),
+                    SetOptions.merge(),
+                )
                 .await()
 
             auth.currentUser?.updateProfile(
@@ -339,53 +333,12 @@ class FirebaseStayEaseRepository(
         checkIn: LocalDate,
         checkOut: LocalDate,
     ): Boolean {
-        if (!checkOut.isAfter(checkIn)) return false
         val listing = getListingById(listingId) ?: return false
-        if (!listing.isAvailable) return false
-        val room = listing.effectiveRooms.firstOrNull { it.id == roomId } ?: return false
-        if (!room.isAvailable) return false
-
-        val hasOverlap = _bookings.value.any { booking ->
-            booking.listingId == listingId &&
-                booking.status == BookingStatus.CONFIRMED &&
-                (booking.roomId.isBlank() || booking.roomId == roomId) &&
-                datesOverlap(checkIn, checkOut, booking.checkInDate, booking.checkOutDate)
-        }
-        return !hasOverlap
+        return isRoomAvailable(listing, roomId, checkIn, checkOut, _bookings.value)
     }
 
-    override fun isListingAvailable(
-        listingId: String,
-        checkIn: LocalDate,
-        checkOut: LocalDate,
-    ): Boolean {
-        if (!checkOut.isAfter(checkIn)) return false
-        val listing = getListingById(listingId) ?: return false
-        if (!listing.isAvailable) return false
-
-        return listing.availableRooms.any { room ->
-            isRoomAvailable(listingId, room.id, checkIn, checkOut)
-        }
-    }
-
-    override fun searchAvailableListings(filters: SearchFilters): List<Listing> {
-        val query = filters.cityQuery.trim().lowercase()
-        return _listings.value.filter { listing ->
-            val matchesCityOrTitle = query.isEmpty() ||
-                listing.city.lowercase().contains(query) ||
-                listing.address.lowercase().contains(query) ||
-                listing.title.lowercase().contains(query)
-            val matchesType = filters.selectedTypes.isEmpty() || listing.type in filters.selectedTypes
-            val matchesRating = listing.rating >= filters.minRating
-            val hasMatchingRoom = listing.isAvailable && listing.availableRooms.any { room ->
-                room.maxGuests >= filters.guests &&
-                    room.pricePerNightUsd <= filters.maxPriceUsd &&
-                    isRoomAvailable(listing.id, room.id, filters.checkInDate, filters.checkOutDate)
-            }
-
-            matchesCityOrTitle && matchesType && matchesRating && hasMatchingRoom
-        }.sortedByDescending { it.rating }
-    }
+    override fun searchAvailableListings(filters: SearchFilters): List<Listing> =
+        searchAvailableListings(_listings.value, _bookings.value, filters)
 
     override suspend fun toggleSavedListing(listingId: String): Result<Unit> {
         val currentlySaved = listingId in _savedListingIds.value
@@ -509,7 +462,7 @@ class FirebaseStayEaseRepository(
             val listingRef = firestore.collection(FirebaseCollections.LISTINGS).document(listingId)
             val existingSlots = listingRef.collection(FirebaseCollections.BOOKED_SLOTS)
                 .whereEqualTo(BookedSlotFields.STATUS, BookingStatus.CONFIRMED.name)
-                .get()
+                .get(Source.SERVER) // the offline cache could miss other guests' bookings
                 .await()
 
             val effectiveRoomId = selectedRoom?.id ?: roomId
@@ -734,6 +687,16 @@ class FirebaseStayEaseRepository(
             (firebaseUser.email.equals(ADMIN_EMAIL, ignoreCase = true) && firebaseUser.isEmailVerified)
     }
 
+    private fun FirebaseUser.toNewUser(isAdmin: Boolean) = User(
+        id = uid,
+        name = displayName?.takeIf { it.isNotBlank() }
+            ?: email?.substringBefore("@")?.replaceFirstChar { it.uppercase() }
+            ?: "Traveller",
+        email = email.orEmpty(),
+        role = if (isAdmin) UserRole.ADMIN else UserRole.TRAVELLER,
+        memberSince = LocalDate.now().year.toString(),
+    )
+
     private suspend fun loadOrCreateUserProfile(firebaseUser: FirebaseUser): User {
         val userRef = firestore.collection(FirebaseCollections.USERS).document(firebaseUser.uid)
         val snap = userRef.get().await()
@@ -752,16 +715,7 @@ class FirebaseStayEaseRepository(
             _savedListingIds.value = savedIds
             return effective
         }
-        val created = User(
-            id = firebaseUser.uid,
-            name = firebaseUser.displayName?.takeIf { it.isNotBlank() }
-                ?: firebaseUser.email?.substringBefore("@")
-                    ?.replaceFirstChar { it.uppercase() }
-                ?: "Traveller",
-            email = firebaseUser.email.orEmpty(),
-            role = if (shouldBeAdmin) UserRole.ADMIN else UserRole.TRAVELLER,
-            memberSince = LocalDate.now().year.toString(),
-        )
+        val created = firebaseUser.toNewUser(isAdmin = shouldBeAdmin)
         userRef.set(created.toFirestoreMap(), SetOptions.merge()).await()
         _currentUser.value = created
         return created
@@ -787,9 +741,5 @@ class FirebaseStayEaseRepository(
         private const val TAG = "FirebaseStayEaseRepo"
         private const val ADMIN_UID = "JpGCEs8ihVexWmGZw8BOcSeJNpt1"
         private const val ADMIN_EMAIL = "pisethleang6@gmail.com"
-        private const val DEMO_TRAVELLER_EMAIL = "traveller@stayease.kh"
-        private const val DEMO_TRAVELLER_PASSWORD = "123456"
-        private const val DEMO_ADMIN_EMAIL = "admin@stayease.kh"
-        private const val DEMO_ADMIN_PASSWORD = "admin123"
     }
 }

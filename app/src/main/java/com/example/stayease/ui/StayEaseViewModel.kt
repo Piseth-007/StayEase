@@ -373,9 +373,9 @@ class StayEaseViewModel(
         }
     }
 
-    fun cancelBooking(bookingId: String) {
+    fun cancelBooking(bookingId: String, onResult: (Result<Unit>) -> Unit = {}) {
         viewModelScope.launch {
-            repository.cancelBooking(bookingId)
+            onResult(repository.cancelBooking(bookingId))
         }
     }
 

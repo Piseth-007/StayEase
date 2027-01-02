@@ -5,7 +5,6 @@ import com.example.stayease.model.Listing
 import com.example.stayease.model.Review
 import com.example.stayease.model.SearchFilters
 import com.example.stayease.model.User
-import com.example.stayease.model.UserRole
 import java.time.LocalDate
 import kotlinx.coroutines.flow.StateFlow
 
@@ -18,7 +17,6 @@ interface StayEaseRepository {
     suspend fun signIn(email: String, password: String): Result<User>
     suspend fun signInWithGoogle(idToken: String): Result<User>
     suspend fun registerTraveller(name: String, email: String, password: String): Result<User>
-    suspend fun signInDemo(role: UserRole): User
     suspend fun sendPasswordResetEmail(email: String): Result<Unit>
     suspend fun updateUserProfile(
         name: String,
@@ -32,11 +30,6 @@ interface StayEaseRepository {
     fun isRoomAvailable(
         listingId: String,
         roomId: String,
-        checkIn: LocalDate,
-        checkOut: LocalDate,
-    ): Boolean
-    fun isListingAvailable(
-        listingId: String,
         checkIn: LocalDate,
         checkOut: LocalDate,
     ): Boolean

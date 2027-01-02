@@ -1,5 +1,6 @@
 package com.example.stayease.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,9 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +54,7 @@ import com.example.stayease.model.calculateNights
 import com.example.stayease.notifications.StayEaseNotificationHelper
 import com.example.stayease.preferences.LocalAppCurrency
 import com.example.stayease.preferences.LocalAppStrings
+import com.example.stayease.ui.BookingSubmissionViewModel
 import com.example.stayease.ui.StayEaseViewModel
 import com.example.stayease.util.StayEaseDeviceActions
 import com.example.stayease.ui.components.BookingDisplayStatusBadge
@@ -97,6 +97,7 @@ fun BookingConfirmScreen(
     guestPhone: String = "",
     specialRequests: String = "",
     viewModel: StayEaseViewModel = viewModel(),
+    submission: BookingSubmissionViewModel = viewModel(),
     onBack: () -> Unit = {},
     onViewTrips: () -> Unit = {},
     onDone: () -> Unit = onBack,
@@ -104,7 +105,8 @@ fun BookingConfirmScreen(
 ) {
     val context = LocalContext.current
     val bookingNotificationsEnabled by viewModel.bookingNotificationsEnabled.collectAsStateWithLifecycle()
-    val listing = remember(listingId) { viewModel.getListingById(listingId) }
+    val listings by viewModel.allListings.collectAsStateWithLifecycle()
+    val listing = listings.firstOrNull { it.id == listingId }
     val selectedRoom = remember(listing, roomId) {
         listing?.effectiveRooms?.firstOrNull { it.id == roomId }
             ?: listing?.availableRooms?.firstOrNull()
@@ -112,10 +114,10 @@ fun BookingConfirmScreen(
     val effectiveRoomName = roomName.ifBlank { selectedRoom?.name ?: "Standard Room" }
     val effectivePriceUsd = roomPriceUsd ?: selectedRoom?.pricePerNightUsd ?: listing?.pricePerNightUsd ?: 0
 
-    var isSubmitting by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    // Never set to confirmed until backend (Firestore/repository) returns Result.success(booking)
-    var confirmedBooking by remember { mutableStateOf(initialConfirmedBooking) }
+    val confirmedBooking = submission.confirmedBooking ?: initialConfirmedBooking
+
+    // The booking is done: Back leaves the flow instead of reopening the form.
+    BackHandler(enabled = confirmedBooking != null, onBack = onDone)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -123,7 +125,7 @@ fun BookingConfirmScreen(
         topBar = {
             StayEaseScreenHeader(
                 title = if (confirmedBooking == null) "Review Booking" else "Booking Confirmed",
-                subtitle = if (confirmedBooking == null) "Step 3 of 3" else "Reference ${confirmedBooking?.referenceCode.orEmpty()}",
+                subtitle = if (confirmedBooking == null) "Step 3 of 3" else "Reference ${confirmedBooking.referenceCode}",
                 onBackClick = if (confirmedBooking == null) onBack else null,
             )
         },
@@ -136,42 +138,35 @@ fun BookingConfirmScreen(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         HorizontalDivider(color = BorderLight, thickness = 1.dp)
                         Box(modifier = Modifier.navigationBarsPadding()) {
-                            val current = confirmedBooking
-                            if (current == null) {
+                            if (confirmedBooking == null) {
                                 ReviewBottomBar(
                                     totalUsd = calculateNights(checkIn, checkOut) * effectivePriceUsd,
-                                    isSubmitting = isSubmitting,
+                                    isSubmitting = submission.isSubmitting,
                                     onConfirm = {
-                                        isSubmitting = true
-                                        errorMessage = null
-                                        viewModel.createInstantBooking(
-                                            listingId = listing.id,
-                                            checkIn = checkIn,
-                                            checkOut = checkOut,
-                                            guestsCount = guests,
-                                            roomId = selectedRoom?.id ?: roomId,
-                                            roomName = effectiveRoomName,
-                                            roomPriceUsd = effectivePriceUsd,
-                                            guestName = guestName.ifBlank { null },
-                                            guestEmail = guestEmail.ifBlank { null },
-                                            guestPhone = guestPhone,
-                                            specialRequests = specialRequests,
-                                        ) { result ->
-                                            isSubmitting = false
-                                            result
-                                                .onSuccess { booking ->
-                                                    confirmedBooking = booking
-                                                    if (bookingNotificationsEnabled) {
-                                                        StayEaseNotificationHelper.showBookingConfirmedNotification(
-                                                            context = context,
-                                                            booking = booking,
-                                                        )
-                                                    }
+                                        submission.submit(
+                                            onConfirmed = { booking ->
+                                                if (bookingNotificationsEnabled) {
+                                                    StayEaseNotificationHelper.showBookingConfirmedNotification(
+                                                        context = context.applicationContext,
+                                                        booking = booking,
+                                                    )
                                                 }
-                                                .onFailure {
-                                                    errorMessage = it.message
-                                                        ?: "Could not complete your booking request. Please try again."
-                                                }
+                                            },
+                                        ) { onResult ->
+                                            viewModel.createInstantBooking(
+                                                listingId = listing.id,
+                                                checkIn = checkIn,
+                                                checkOut = checkOut,
+                                                guestsCount = guests,
+                                                roomId = selectedRoom?.id ?: roomId,
+                                                roomName = effectiveRoomName,
+                                                roomPriceUsd = effectivePriceUsd,
+                                                guestName = guestName.ifBlank { null },
+                                                guestEmail = guestEmail.ifBlank { null },
+                                                guestPhone = guestPhone,
+                                                specialRequests = specialRequests,
+                                                onResult = onResult,
+                                            )
                                         }
                                     },
                                 )
@@ -192,8 +187,8 @@ fun BookingConfirmScreen(
             when {
                 listing == null -> ListingNotFound(onBack = onBack)
                 confirmedBooking != null -> ConfirmedBody(
-                    booking = confirmedBooking!!,
-                    onShareBooking = { StayEaseDeviceActions.shareBooking(context, confirmedBooking!!) },
+                    booking = confirmedBooking,
+                    onShareBooking = { StayEaseDeviceActions.shareBooking(context, confirmedBooking) },
                 )
                 else -> ReviewBody(
                     listing = listing,
@@ -209,7 +204,7 @@ fun BookingConfirmScreen(
                     checkIn = checkIn,
                     checkOut = checkOut,
                     guests = guests,
-                    errorMessage = errorMessage,
+                    errorMessage = submission.errorMessage,
                 )
             }
         }

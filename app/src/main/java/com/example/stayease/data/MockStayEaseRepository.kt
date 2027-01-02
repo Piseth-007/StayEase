@@ -75,9 +75,8 @@ class MockStayEaseRepository : StayEaseRepository {
             return Result.success(existing.first)
         }
 
-        // Convenience: allow any email containing "admin" with non-empty password for demo evaluation
         if (cleanEmail == "admin@stayease.kh") {
-            return Result.failure(IllegalArgumentException("Invalid admin password. Try 'admin123' or tap Demo Admin."))
+            return Result.failure(IllegalArgumentException("Invalid admin password. Try 'admin123'."))
         }
 
         val inferredName = cleanEmail.substringBefore("@")
@@ -122,14 +121,6 @@ class MockStayEaseRepository : StayEaseRepository {
         registeredUsers.add(user to password)
         _currentUser.value = user
         return Result.success(user)
-    }
-
-    override suspend fun signInDemo(role: UserRole): User {
-        val targetEmail = if (role == UserRole.ADMIN) demoAdmin.email else demoTraveller.email
-        val user = registeredUsers.firstOrNull { it.first.email == targetEmail }?.first
-            ?: if (role == UserRole.ADMIN) demoAdmin else demoTraveller
-        _currentUser.value = user
-        return user
     }
 
     override suspend fun sendPasswordResetEmail(email: String): Result<Unit> {
@@ -180,53 +171,12 @@ class MockStayEaseRepository : StayEaseRepository {
         checkIn: LocalDate,
         checkOut: LocalDate,
     ): Boolean {
-        if (!checkOut.isAfter(checkIn)) return false
         val listing = getListingById(listingId) ?: return false
-        if (!listing.isAvailable) return false
-        val room = listing.effectiveRooms.firstOrNull { it.id == roomId } ?: return false
-        if (!room.isAvailable) return false
-
-        val hasOverlap = _bookings.value.any { booking ->
-            booking.listingId == listingId &&
-                booking.status == BookingStatus.CONFIRMED &&
-                (booking.roomId.isBlank() || booking.roomId == roomId) &&
-                datesOverlap(checkIn, checkOut, booking.checkInDate, booking.checkOutDate)
-        }
-        return !hasOverlap
+        return isRoomAvailable(listing, roomId, checkIn, checkOut, _bookings.value)
     }
 
-    override fun isListingAvailable(
-        listingId: String,
-        checkIn: LocalDate,
-        checkOut: LocalDate,
-    ): Boolean {
-        if (!checkOut.isAfter(checkIn)) return false
-        val listing = getListingById(listingId) ?: return false
-        if (!listing.isAvailable) return false
-
-        return listing.availableRooms.any { room ->
-            isRoomAvailable(listingId, room.id, checkIn, checkOut)
-        }
-    }
-
-    override fun searchAvailableListings(filters: SearchFilters): List<Listing> {
-        val query = filters.cityQuery.trim().lowercase()
-        return _listings.value.filter { listing ->
-            val matchesCityOrTitle = query.isEmpty() ||
-                listing.city.lowercase().contains(query) ||
-                listing.address.lowercase().contains(query) ||
-                listing.title.lowercase().contains(query)
-            val matchesType = filters.selectedTypes.isEmpty() || listing.type in filters.selectedTypes
-            val matchesRating = listing.rating >= filters.minRating
-            val hasMatchingRoom = listing.isAvailable && listing.availableRooms.any { room ->
-                room.maxGuests >= filters.guests &&
-                    room.pricePerNightUsd <= filters.maxPriceUsd &&
-                    isRoomAvailable(listing.id, room.id, filters.checkInDate, filters.checkOutDate)
-            }
-
-            matchesCityOrTitle && matchesType && matchesRating && hasMatchingRoom
-        }.sortedByDescending { it.rating }
-    }
+    override fun searchAvailableListings(filters: SearchFilters): List<Listing> =
+        searchAvailableListings(_listings.value, _bookings.value, filters)
 
     override suspend fun toggleSavedListing(listingId: String): Result<Unit> {
         _savedListingIds.update { current ->

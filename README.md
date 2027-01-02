@@ -126,6 +126,12 @@ StayEase/
 - **Traveller**: `traveller@stayease.kh` / `123456`
 - **Admin**: `admin@stayease.kh` / `admin123`
 
+**From a terminal (Windows, JDK 21 or newer):**
+```
+gradlew.bat :app:installDebug        # build and install
+gradlew.bat :app:testDebugUnitTest   # run the unit tests
+```
+
 ### 2. Connect Live Firebase Backend
 1. Create a Firebase project and add an Android app with package name `com.example.stayease` (include your debug SHA-1 fingerprint for Google Sign-In).
 2. Download `google-services.json` and place it at `app/google-services.json`. The Google Services Gradle plugin activates automatically on sync.
